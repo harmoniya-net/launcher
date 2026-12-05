@@ -187,14 +187,7 @@ fn shade(n: [f32; 3]) -> f32 {
 /// fractional display scale its position would then round to a different pixel
 /// from frame to frame, and the model would jitter up and down.
 pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View, room: [usize; 4]) -> Rendered {
-    let scale = view.scale.clamp(1.0, 3.0);
-    let slot_w = (view.width * scale).round().max(1.0) as usize;
-    let slot_h = (view.height * scale).round().max(1.0) as usize;
-    // Supersample the silhouette on 1× displays only. It costs 4× the pixels and
-    // only smooths the outline (`downsample_aa` keeps one sample's color), which on
-    // finer pixels `smooth_alpha` does about as well: at 125% it made a frame ~3.5×
-    // slower for no visible difference.
-    let ss = if scale < 1.2 { 2 } else { 1 };
+    let (scale, slot_w, slot_h, ss) = slot_size(view);
 
     let world = scene.pose(track, t);
     // Triangles are placed in the slot first (buffer pixels from its top-left);
@@ -259,17 +252,7 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View, roo
     for p in opaque.iter().chain(&blended).flat_map(|job| job.p) {
         (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
     }
-    // One pixel more for the edge smoothing; none where the model stays inside.
-    let need = |over: f32, slot: usize, min: usize| {
-        let px = if over > 0.0 { (over / ss as f32).ceil() as usize + 1 } else { 0 };
-        px.max(min).min(MAX_ROOM * slot)
-    };
-    let room = [
-        need(-x0, slot_w, room[0]),
-        need(-y0, slot_h, room[1]),
-        need(x1 - (slot_w * ss) as f32, slot_w, room[2]),
-        need(y1 - (slot_h * ss) as f32, slot_h, room[3]),
-    ];
+    let room = room_for([x0, y0, x1, y1], slot_w, slot_h, ss, room);
     let [left, top, right, bottom] = room;
     let out_w = slot_w + left + right;
     let out_h = slot_h + top + bottom;
@@ -301,6 +284,78 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View, roo
         width: out_w as f32 / scale,
         height: out_h as f32 / scale,
     }
+}
+
+/// The display scale used, the slot's size in image pixels, and the supersampling.
+fn slot_size(view: &View) -> (f32, usize, usize, usize) {
+    let scale = view.scale.clamp(1.0, 3.0);
+    let slot_w = (view.width * scale).round().max(1.0) as usize;
+    let slot_h = (view.height * scale).round().max(1.0) as usize;
+    // Supersample the silhouette on 1× displays only. It costs 4× the pixels and
+    // only smooths the outline (`downsample_aa` keeps one sample's color), which on
+    // finer pixels `smooth_alpha` does about as well: at 125% it made a frame ~3.5×
+    // slower for no visible difference.
+    let ss = if scale < 1.2 { 2 } else { 1 };
+    (scale, slot_w, slot_h, ss)
+}
+
+/// The room (left, top, right, bottom, image pixels) points spanning `[x0, y0, x1,
+/// y1]` need around the slot, at least `min`. Points are buffer pixels from the
+/// slot's top-left (`ss` per image pixel).
+fn room_for([x0, y0, x1, y1]: [f32; 4], slot_w: usize, slot_h: usize, ss: usize, min: [usize; 4]) -> [usize; 4] {
+    // One pixel more for the edge smoothing; none where the model stays inside.
+    let need = |over: f32, slot: usize, min: usize| {
+        let px = if over > 0.0 { (over / ss as f32).ceil() as usize + 1 } else { 0 };
+        px.max(min).min(MAX_ROOM * slot)
+    };
+    [
+        need(-x0, slot_w, min[0]),
+        need(-y0, slot_h, min[1]),
+        need(x1 - (slot_w * ss) as f32, slot_w, min[2]),
+        need(y1 - (slot_h * ss) as f32, slot_h, min[3]),
+    ]
+}
+
+/// The room the model needs around the slot over its whole track, for `render`'s
+/// first frame: the room then never has to grow, so the image keeps its size and
+/// place from the start. (Growing moves the slot inside the image; at a fractional
+/// display scale that can round to another pixel, and the model would jump while
+/// its animation reached new places.) Only positions are worked out, at poses every
+/// 1/30 s (at most 120); a pixel more on each side covers the poses between them.
+pub fn reach(scene: &Scene, look: &Look, track: Track, view: &View) -> [usize; 4] {
+    let (_, slot_w, slot_h, ss) = slot_size(view);
+    let (bw, bh) = ((slot_w * ss) as f32, (slot_h * ss) as f32);
+    let (length, samples) = match scene.track(track) {
+        Some(clip) if !clip.still && clip.length > 0.0 => (clip.length, ((clip.length * 30.0).ceil() as usize).clamp(1, 120)),
+        _ => (0.0, 1),
+    };
+    let want = if look.slim { Variant::Slim } else { Variant::Classic };
+    let mut b = [0.0f32, 0.0, bw, bh];
+    for i in 0..samples {
+        let world = scene.pose(track, length * i as f32 / samples as f32);
+        let project = projector(scene, &world, view, bw, bh);
+        for &n in &scene.order {
+            let node = &scene.nodes[n];
+            if node.variant != Variant::Both && node.variant != want {
+                continue;
+            }
+            let Some(mesh) = node.mesh else { continue };
+            let joints = node.skin.map(|s| scene.joint_matrices(s, &world));
+            for prim in &scene.meshes[mesh] {
+                if matches!(scene.material(prim.material).texture, Texture::Cape) && look.cape.is_none() {
+                    continue;
+                }
+                for p in scene.place(n, prim, &world, joints.as_deref()) {
+                    let q = project(p);
+                    if q[3] > 0.0 {
+                        b = [b[0].min(q[0]), b[1].min(q[1]), b[2].max(q[0]), b[3].max(q[1])];
+                    }
+                }
+            }
+        }
+    }
+    let px = ss as f32;
+    room_for([b[0] - px, b[1] - px, b[2] + px, b[3] + px], slot_w, slot_h, ss, [0; 4])
 }
 
 /// Model point -> screen x, y (buffer pixels), depth (larger is farther) and
@@ -578,6 +633,29 @@ mod tests {
         Look { skin: Arc::new(Mips::skin(&skin)), cape: None, slim: false, flat: None, accent: None }
     }
 
+    /// Frames of a model at any time in its animation (here, times between the
+    /// ones `reach` samples) fit in the room `reach` gives, so the image never grows
+    /// and moves the model (the jitter at fractional display scales).
+    fn assert_reach_holds(scene: &Scene, look: &Look, name: &str) {
+        let length = scene.track(Track::Idle).map_or(1.0, |c| c.length.max(0.1));
+        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+            let view = View { yaw: 0.3, pitch: 0.12, width: 224.0, height: 256.0, scale };
+            let room = reach(scene, look, Track::Idle, &view);
+            for i in 0..97 {
+                let t = length * (i as f32 + 0.37) / 97.0;
+                let got = render(scene, look, Track::Idle, t, &view, room).room;
+                assert_eq!(got, room, "{name} at {scale}x, t = {t}: the room grew");
+            }
+        }
+    }
+
+    #[test]
+    fn reach_covers_the_whole_animation() {
+        let scene = Scene::parse(DEFAULT_MODEL).unwrap();
+        assert!(!scene.is_still(Track::Idle));
+        assert_reach_holds(&scene, &look(), "built-in model");
+    }
+
     /// `STAGE_BENCH=<dir of .glb files> cargo test --release stage_bench -- --ignored --nocapture`:
     /// how long a center frame of each model takes at 100%, 125% and 200%.
     #[test]
@@ -588,6 +666,9 @@ mod tests {
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();
             let Ok(scene) = Scene::parse(&std::fs::read(&path).unwrap()) else { continue };
+            if std::env::var("STAGE_BENCH_REACH").is_ok() {
+                assert_reach_holds(&scene, &look, &path.display().to_string());
+            }
             let mut line = format!("{:>24}", path.file_name().unwrap().to_string_lossy());
             for scale in [1.0f32, 1.25, 2.0] {
                 let view = View { yaw: 0.3, pitch: 0.12, width: 224.0, height: 256.0, scale };
@@ -599,6 +680,10 @@ mod tests {
                 }
                 line += &format!("  {scale}x {:5.1} ms", start.elapsed().as_secs_f64() * 1000.0 / n as f64);
             }
+            let start = std::time::Instant::now();
+            let view = View { yaw: 0.3, pitch: 0.12, width: 224.0, height: 256.0, scale: 1.25 };
+            reach(&scene, &look, Track::Idle, &view);
+            line += &format!("  reach {:5.1} ms", start.elapsed().as_secs_f64() * 1000.0);
             println!("{line}");
         }
     }

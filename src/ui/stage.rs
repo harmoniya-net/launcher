@@ -68,7 +68,9 @@ struct Slot {
     /// The room around the slot the last frame of this model, size and scale had:
     /// it only grows, so the image stays put (see `model_render::render`).
     room: [usize; 4],
-    room_for: Option<(String, u32, u32, u32)>,
+    /// What `room` is for: the model (as loaded) and look, by address, and the
+    /// size and scale.
+    room_for: Option<(usize, usize, u32, u32, u32)>,
     /// What the last frame was rendered for: model url, size, scale, yaw.
     key: Option<(String, u32, u32, u32, u32, u32)>,
 }
@@ -80,6 +82,9 @@ pub struct Stage {
     look_busy: bool,
     slots: HashMap<String, Slot>,
     retired: Vec<Arc<RenderImage>>,
+    /// `model_render::reach` per model, look, size, scale and track (`room_for` and
+    /// whether it's `Idle`), so coming back to a pack doesn't work it out again.
+    reaches: HashMap<((usize, usize, u32, u32, u32), bool), [usize; 4]>,
 }
 
 /// Where the stage frame comes from.
@@ -109,6 +114,7 @@ impl Stage {
             look_busy: false,
             slots: HashMap::new(),
             retired: Vec::new(),
+            reaches: HashMap::new(),
         }
     }
 
@@ -142,6 +148,7 @@ impl Stage {
                 this.look = Some(Arc::new(look));
                 this.look_key = Some(key);
                 this.look_busy = false;
+                this.reaches.clear();
                 // Redraw every slot with the new look.
                 for slot in this.slots.values_mut() {
                     slot.key = None;
@@ -175,10 +182,25 @@ impl Stage {
             let view = View { yaw: shot.yaw, pitch: 0.12, width: shot.width, height: shot.height, scale: shot.scale };
             let (track, t, color, name) = (shot.track, shot.t, shot.color, shot.slot.to_string());
             let url = shot.url.to_string();
-            let room_for = Some((url.clone(), shot.width.to_bits(), shot.height.to_bits(), shot.scale.to_bits()));
-            if slot.room_for != room_for {
+            let room_for = Some((
+                Arc::as_ptr(&scene) as usize,
+                Arc::as_ptr(&look) as usize,
+                shot.width.to_bits(),
+                shot.height.to_bits(),
+                shot.scale.to_bits(),
+            ));
+            // A new model (also the downloaded one replacing the built-in stand-in),
+            // look, size or scale: its room is worked out for the whole animation
+            // before the first frame (see `model_render::reach`).
+            let reach_key = room_for.map(|k| (k, track == Track::Idle));
+            let mut fresh = slot.room_for != room_for;
+            if fresh {
+                slot.room_for = room_for;
                 slot.room = [0; 4];
-                slot.room_for = room_for.clone();
+                if let Some(known) = reach_key.and_then(|k| self.reaches.get(&k)) {
+                    slot.room = *known;
+                    fresh = false;
+                }
             }
             let room = slot.room;
             cx.spawn(async move |this, cx| {
@@ -188,6 +210,7 @@ impl Stage {
                         // (their `accent` parts keep the pack's color).
                         let flat = (track == Track::Inactive).then_some(SILHOUETTE);
                         let look = Arc::new(Look { flat, accent: Some(color), ..Look::clone(&look) });
+                        let room = if fresh { model_render::reach(&scene, &look, track, &view) } else { room };
                         model_render::render(&scene, &look, track, t, &view, room)
                     })
                     .await;
@@ -204,6 +227,9 @@ impl Stage {
                         slot.busy = false;
                         if slot.room_for == room_for {
                             slot.room = frame.room;
+                            if let (true, Some(k)) = (fresh, reach_key) {
+                                this.reaches.insert(k, frame.room);
+                            }
                         }
                         if let Some(old) = slot.image.replace(image) {
                             this.retired.push(old.image);

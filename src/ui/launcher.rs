@@ -518,6 +518,7 @@ fn character(
     image: Option<StageImage>,
     g: &CharGeometry,
     t: CharTransform,
+    dpr: f32,
 ) -> gpui::Stateful<gpui::Div> {
     let (cx0, cy0) = (g.box_w / 2.0, g.box_h / 2.0);
     let map_y = |y: f32| cy0 + (y - cy0) * t.scale + t.dy;
@@ -543,12 +544,17 @@ fn character(
 
     // The render holds all of the model, which may reach past the slot (see
     // `model_render::Rendered`); the slot is the image's bottom `img_h`-tall part of the box.
+    // A tenth of a screen pixel off: at a fractional scale the slot can sit exactly
+    // on a half pixel (125% puts positions on quarters), and which way that rounds
+    // then flips with float error as the image's room changes, so the model would
+    // jump a pixel. Off the half, it always rounds the same way.
+    let nudge = 0.1 / dpr;
     let body = image.map(|frame| {
         let (w, h) = (frame.width * t.scale, frame.height * t.scale);
         img(frame.image)
             .absolute()
-            .left(px(map_x(0.0) - frame.left * t.scale))
-            .top(px(map_y(g.box_h - g.img_h) - frame.top * t.scale))
+            .left(px(map_x(0.0) - frame.left * t.scale + nudge))
+            .top(px(map_y(g.box_h - g.img_h) - frame.top * t.scale + nudge))
             .w(px(w))
             .h(px(h))
     });
@@ -1297,6 +1303,7 @@ impl Launcher {
                 if slot == "prev" { prev_img.clone() } else { next_img.clone() },
                 &SIDE_CHAR,
                 side_t(),
+                dpr,
             )
             .cursor_pointer()
             .hover(|s| s.opacity(0.8))
@@ -1332,6 +1339,7 @@ impl Launcher {
                             center_img,
                             &CENTER_CHAR,
                             center_t,
+                            dpr,
                         ))
                         .child(particles(&self.particles_front, pack.color, time)),
                 ),
