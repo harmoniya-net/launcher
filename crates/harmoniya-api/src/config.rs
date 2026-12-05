@@ -11,7 +11,6 @@ const APP: &str = "launcher";
 /// at every load/save site (a typo there silently reads/writes the wrong file).
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const SELECTION_FILE: &str = "selection.json";
-pub const FAVOURITES_FILE: &str = "favourites.json";
 
 pub fn project_dirs() -> Result<ProjectDirs> {
     ProjectDirs::from(QUALIFIER, ORG, APP)

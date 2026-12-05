@@ -1,6 +1,6 @@
 [package]
 name = "harmoniya-api"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 description = "Harmoniya backend client: device-flow auth, account/modpack/skin services, shared HTTP runtime."
@@ -22,3 +22,4 @@ percent-encoding = { workspace = true }
 keyring = { workspace = true }
 open = { workspace = true }
 jus-client = { workspace = true }
+os_info = { version = "3.15.0", default-features = false }

@@ -17,7 +17,6 @@ impl AppState {
                 match result {
                     Ok(user) => {
                         state.user = Some(user);
-                        cx.emit(AppEvent::UserLoaded);
                         cx.notify();
                     }
                     Err(e) => {

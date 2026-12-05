@@ -160,7 +160,9 @@ impl AppState {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(LINGER).await;
             let _ = this.update(cx, |state, cx| {
-                if !matches!(state.launch_state, LaunchState::Done { .. }) {
+                // Not if the game already closed (crashed at start): nothing
+                // would bring the launcher back from the tray.
+                if !matches!(state.launch_state, LaunchState::Done { .. }) || state.running.is_empty() {
                     return;
                 }
                 if state.active_modal == Some(ActiveModal::Launch) {

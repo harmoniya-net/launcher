@@ -23,13 +23,62 @@ pub fn handle() -> Handle {
     runtime().handle().clone()
 }
 
+/// What every request says it comes from: the launcher's version and the system it
+/// runs on, e.g.
+/// `harmoniya-launcher/0.7.7 (Linux; Void Linux Rolling Release void; x86_64; wayland; Hyprland)`
+/// or `harmoniya-launcher/0.7.7 (Windows; Windows 11 Pro 10.0.26100; x86_64)`.
+pub fn user_agent() -> &'static str {
+    static UA: OnceLock<String> = OnceLock::new();
+    UA.get_or_init(|| {
+        let info = os_info::get();
+        let family = match std::env::consts::OS {
+            "linux" => "Linux",
+            "windows" => "Windows",
+            "macos" => "macOS",
+            other => other,
+        };
+        // "Arch Linux Rolling Release", "Ubuntu 24.04 noble", "Windows 11 Pro 10.0.26100", "Mac OS 15.1.0".
+        let mut system = match info.edition() {
+            Some(edition) => edition.to_string(),
+            None => info.os_type().to_string(),
+        };
+        let version = info.version().to_string();
+        if version != "Unknown" {
+            system = format!("{system} {version}");
+        }
+        if let Some(name) = info.codename() {
+            system = format!("{system} {name}");
+        }
+        let mut parts = vec![family.to_string(), system, std::env::consts::ARCH.to_string()];
+        if cfg!(target_os = "linux") {
+            // Display server and desktop: what most Linux issues depend on.
+            for var in ["XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP"] {
+                if let Some(v) = std::env::var(var).ok().filter(|v| !v.is_empty()) {
+                    parts.push(v);
+                }
+            }
+        }
+        // A header value: printable ASCII only, and no characters that would end
+        // the comment early.
+        let clean = |s: &str| -> String {
+            s.chars()
+                .map(|c| if c.is_ascii_graphic() && !"();\\".contains(c) || c == ' ' { c } else { '_' })
+                .collect::<String>()
+                .trim()
+                .to_string()
+        };
+        let parts: Vec<String> = parts.iter().map(|p| clean(p)).filter(|p| !p.is_empty()).collect();
+        format!("harmoniya-launcher/{} ({})", env!("CARGO_PKG_VERSION"), parts.join("; "))
+    })
+}
+
 /// Process-wide async HTTP client. Connection pool is reused across calls.
 pub fn client() -> &'static Client {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         let _guard = runtime().enter();
         Client::builder()
-            .user_agent(concat!("harmoniya-launcher/", env!("CARGO_PKG_VERSION")))
+            .user_agent(user_agent())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             // Trust the union of the bundled Mozilla roots and the OS
@@ -72,4 +121,35 @@ where
 
     let mut task = AbortOnDrop(handle().spawn(fut));
     (&mut task.0).await.expect("tokio task failed (panic or runtime gone)")
+}
+
+/// GET `url` from a plain thread (not the tokio runtime, e.g. a GPUI background
+/// task) and return its body, refusing bodies over `max_bytes`.
+pub fn get_bytes_blocking(url: &str, max_bytes: u64) -> anyhow::Result<Vec<u8>> {
+    let url = url.to_string();
+    handle().block_on(async move {
+        let mut resp = client().get(&url).send().await?.error_for_status()?;
+        if resp.content_length().is_some_and(|n| n > max_bytes) {
+            anyhow::bail!("{url}: larger than {max_bytes} bytes");
+        }
+        let mut body = Vec::new();
+        while let Some(chunk) = resp.chunk().await? {
+            body.extend_from_slice(&chunk);
+            if body.len() as u64 > max_bytes {
+                anyhow::bail!("{url}: larger than {max_bytes} bytes");
+            }
+        }
+        Ok(body)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn user_agent_is_a_header_value() {
+        let ua = super::user_agent();
+        println!("{ua}");
+        assert!(ua.starts_with(concat!("harmoniya-launcher/", env!("CARGO_PKG_VERSION"), " (")));
+        assert!(reqwest::header::HeaderValue::from_str(ua).is_ok());
+    }
 }

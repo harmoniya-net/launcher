@@ -59,3 +59,38 @@ including wlroots.
 release to upgrade to. When both changes land in a published gpui (the
 DirectWrite fix upstreamed, and a portable window hide/show API), delete
 `vendor/gpui` and the `[patch.crates-io]` block.
+
+## Change — fixed-size windows on Linux (Wayland and X11)
+
+gpui ignores `WindowOptions::is_resizable` on Linux and only sends a minimum size.
+A window opened with `is_resizable: false` now sends **min size = max size = its
+initial size**: `xdg_toplevel.set_min_size` + `set_max_size` in
+`src/platform/linux/wayland/window.rs`, and `WM_NORMAL_HINTS` with equal min and max
+in `src/platform/linux/x11/window.rs`. Tiling compositors (Hyprland, sway, …) float
+fixed-size windows, so the launcher's fixed 1280×720 layout floats there. On Wayland
+the size is also kept in `WaylandWindowState::fixed_size` and sent again when
+`set_hidden(false)` recreates the toplevel (Change 2); otherwise a window shown
+from the tray comes back resizable and gets tiled to fill the screen.
+
+## Change — bundled fonts for SVG text
+
+`src/svg_renderer.rs`: `gpui::register_svg_font(&'static [u8])` adds a font to the
+database SVG `<text>` is drawn with (otherwise only system fonts). The mod ribbons
+draw their labels as SVG text (gpui can rotate SVGs, not text) in the bundled
+DejaVu Sans Mono, which Windows and macOS don't have.
+
+## Change — font family in `HighlightStyle`
+
+`src/style.rs` — `HighlightStyle` gains `font_family: Option<&'static str>`
+(`&'static` keeps the struct `Copy`), applied by `TextStyle::highlight`, merged
+by `HighlightStyle::highlight` and hashed. The launcher uses it to draw emoji in
+the system's color emoji font (`src/ui/emoji.rs`): the bundled DejaVu has plain
+glyphs for many emoji (⚔ ✨ ⚡), which would otherwise win over the color font.
+
+## Change — bundled Twemoji drawn in color (Linux, macOS)
+
+`src/platform/linux/text_system.rs` (`check_is_known_emoji_font`) and
+`src/platform/mac/text_system.rs` (`is_emoji`) also treat the postscript name
+`TwemojiMozilla` as a color emoji font, so the launcher's bundled Twemoji
+(COLR) is drawn as a color sprite instead of a text-colored mask. Windows needs
+no change: DirectWrite already detects COLR fonts.

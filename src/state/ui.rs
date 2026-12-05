@@ -13,12 +13,6 @@ impl AppState {
     }
 
     pub fn open_modal(&mut self, modal: ActiveModal, cx: &mut Context<Self>) {
-        // The settings form is drawn from the selected bundle's head.
-        if modal == ActiveModal::Settings {
-            if let Some(url) = self.selected_modpack().map(|m| m.bundle_url.clone()) {
-                self.load_bundle_head(url, cx);
-            }
-        }
         self.active_modal = Some(modal);
         cx.notify();
     }
@@ -36,11 +30,6 @@ impl AppState {
         }
         self.active_modal = None;
         cx.notify();
-    }
-
-    pub fn open_news(&mut self, body: String, cx: &mut Context<Self>) {
-        self.news_modal_body = Some(body);
-        self.open_modal(ActiveModal::News, cx);
     }
 
     pub fn set_data_dir(&mut self, path: Option<String>, cx: &mut Context<Self>) {

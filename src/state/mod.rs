@@ -1,10 +1,10 @@
 //! The single application model. `AppState` is one GPUI `Entity` that the whole
 //! UI observes; its behavior is split across this module by concern:
 //! - [`session`] — sign-in/sign-out and the current user.
-//! - [`catalog`] — modpack list, groups, favourites, banner prefetch, bundle
-//!   heads (each modpack's options) and the player's option choices.
+//! - [`catalog`] — modpack list, bundle heads (each modpack's options) and the
+//!   player's option choices.
 //! - [`launch_flow`] — the play/install/launch flow and window hide-to-tray.
-//! - [`skin`] — skin profile, live preview, head-avatar prefetch.
+//! - [`skin`] — skin profile and head-avatar prefetch.
 //! - [`ui`] — routing, modals, and launcher settings.
 //! - `discord` — derives the Discord Rich Presence activity shown for the
 //!   current state; wired up as a global observer in [`AppState::boot`].
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures::StreamExt;
-use gpui::{App, AppContext, Entity, EventEmitter, Global, Image, ImageFormat, Task};
+use gpui::{App, AppContext, Entity, EventEmitter, Global, Image, Task};
 use serde::{Deserialize, Serialize};
 
 use harmoniya_api::auth::{self, SessionStore};
@@ -23,7 +23,7 @@ use harmoniya_api::services::{
     account::User,
     jus::{JusConnection, Permissions},
     modpacks::{Modpack, ProjectGroup},
-    yggdrasil::{SkinModel, SkinProfile},
+    yggdrasil::SkinProfile,
 };
 use harmoniya_launch::options::{Head, ModpackOptions};
 use harmoniya_launch::pipeline::{CancellationToken, LaunchState};
@@ -42,17 +42,14 @@ pub enum Route {
     #[default]
     Login,
     Account,
-    Skin { tab: SkinTab },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SkinTab { Skin, Launcher }
 
 /// Modals are tracked at the app level so the overlay can be rendered at the
 /// root view (covering the full window) instead of being scoped to whichever
 /// pane triggered it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ActiveModal { Launch, Settings, News }
+pub enum ActiveModal { Launch }
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]
 pub struct Selection {
@@ -157,8 +154,6 @@ pub struct AppState {
     /// When the catalog was last (re)fetched, to rate-limit background refreshes.
     pub last_catalog_fetch: Option<Instant>,
     pub selection: Selection,
-    /// Modpack ids the user pinned to the Favourites group.
-    pub favourites: HashSet<String>,
     pub settings: Settings,
     pub login_phase: LoginPhase,
     /// The player's launcher permissions, live from jus; `None` until the
@@ -168,14 +163,6 @@ pub struct AppState {
     pub jus: Option<JusConnection>,
     pub jus_task: Option<Task<()>>,
     pub skin_profile: Option<SkinProfile>,
-    /// Locally overridden skin model for live preview in the viewer; cleared
-    /// after the next successful skin upload sync.
-    pub preview_skin_model: Option<SkinModel>,
-    /// Raw bytes of a locally selected skin/cape file, used for live preview
-    /// in the viewer before the user commits the upload. `Arc` so equality
-    /// checks reduce to a pointer compare.
-    pub preview_skin_bytes: Option<Arc<Vec<u8>>>,
-    pub preview_cape_bytes: Option<Arc<Vec<u8>>>,
     /// The in-flight sign-in. Dropping it cancels the sign-in.
     pub pending_login_task: Option<Task<()>>,
     /// Current game install/launch state, driving the launch modal.
@@ -193,25 +180,14 @@ pub struct AppState {
     /// Keeps the running-set watcher loop alive for the app's lifetime.
     pub running_task: Option<Task<()>>,
     pub active_modal: Option<ActiveModal>,
-    pub news_modal_body: Option<String>,
-    /// Pre-fetched banner bytes keyed by full request URL. When a card or hero
-    /// renders, it looks up its URL here and passes the `Arc<Image>` to `img()`
-    /// directly — bypasses the network on the hot path. Decode still happens
-    /// on first paint, but that's <20ms vs ~200ms for the round trip.
-    pub banner_cache: HashMap<String, Arc<Image>>,
     /// Pre-rendered Minecraft head texture keyed by source skin URL.
     pub head_cache: HashMap<String, Arc<Image>>,
-    /// Pre-fetched + Lanczos3-resized project logo textures keyed by URL.
-    /// GPUI's nearest-neighbour downscale makes the raw CDN images look pixelated
-    /// at 20 px; pre-scaling to 40×40 (2× for HiDPI) via the `image` crate fixes that.
-    pub logo_cache: HashMap<String, Arc<Image>>,
 }
 
 pub enum AppEvent {
     Routed,
     AuthChanged,
     ModpacksLoaded,
-    UserLoaded,
     SkinProfileLoaded,
 }
 
@@ -230,7 +206,6 @@ impl Global for MainWindow {}
 impl AppState {
     pub fn boot(cx: &mut App) -> Entity<Self> {
         let selection: Selection = config::load_json(config::SELECTION_FILE).unwrap_or_default();
-        let favourites: HashSet<String> = config::load_json(config::FAVOURITES_FILE).unwrap_or_default();
         let settings: Settings = config::load_json(config::SETTINGS_FILE).unwrap_or_default();
         // Activate the persisted language before any view (or the tray) renders.
         crate::i18n::set(settings.language);
@@ -251,16 +226,12 @@ impl AppState {
             bundle_heads: HashMap::new(),
             last_catalog_fetch: None,
             selection,
-            favourites,
             settings,
             login_phase: LoginPhase::Idle,
             permissions: None,
             jus: None,
             jus_task: None,
             skin_profile: None,
-            preview_skin_model: None,
-            preview_skin_bytes: None,
-            preview_cape_bytes: None,
             pending_login_task: None,
             launch_state: LaunchState::Idle,
             launch_task: None,
@@ -269,10 +240,7 @@ impl AppState {
             running_since: HashMap::new(),
             running_task: None,
             active_modal: None,
-            news_modal_body: None,
-            banner_cache: HashMap::new(),
             head_cache: HashMap::new(),
-            logo_cache: HashMap::new(),
         });
 
         cx.set_global(AppStateHandle(entity.clone()));
@@ -293,7 +261,14 @@ impl AppState {
                                 state.running_since.entry(id.clone()).or_insert(now);
                             }
                             state.running_since.retain(|id, _| ids.contains(id));
+                            let last_closed = !state.running.is_empty() && ids.is_empty();
                             state.running = ids;
+                            // The launcher went to the tray when the game started:
+                            // bring it back once the last game closes.
+                            if last_closed && !crate::shell::window_ctl::is_visible() {
+                                state.focus_window(cx);
+                                state.check_for_update_on_restore(cx);
+                            }
                             cx.notify();
                         }
                     });
@@ -357,12 +332,4 @@ async fn fetch_image_bytes(url: &str) -> anyhow::Result<Vec<u8>> {
         .await?
         .to_vec();
     Ok(bytes)
-}
-
-fn guess_format(url: &str) -> ImageFormat {
-    let lower = url.to_lowercase();
-    if lower.contains("webp") { ImageFormat::Webp }
-    else if lower.contains(".png") { ImageFormat::Png }
-    else if lower.contains(".gif") { ImageFormat::Gif }
-    else { ImageFormat::Jpeg }
 }

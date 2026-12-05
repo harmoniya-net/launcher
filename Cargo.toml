@@ -1,6 +1,6 @@
 [package]
 name = "harmoniya-launcher"
-version = "0.7.7"
+version.workspace = true
 edition = "2021"
 publish = false
 
@@ -11,6 +11,11 @@ path = "src/main.rs"
 [workspace]
 members = ["crates/*"]
 resolver = "2"
+
+# The launcher's version, shared by every crate (the API client's user agent
+# reports it). Bump it here; the release workflow reads this line.
+[workspace.package]
+version = "0.8.0"
 
 # Vendored gpui 0.2.2 with a single Windows-only fix: tolerate
 # GetSystemFontCollection failing (corrupt font cache / bad font registry →
@@ -105,14 +110,16 @@ self_update = { version = "0.41", default-features = false, features = [
   "archive-tar",
 ] }
 http_client = { package = "gpui_http_client", version = "0.2" }
-time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
-emojis = "0.8.2"
 # Discord Rich Presence over the local IPC socket/pipe to the desktop Discord
 # client. Blocking API — driven from its own thread (see shell::discord), not
 # the tokio runtime.
 discord-rich-presence = "1"
-unicode-segmentation = "1.13.2"
 resvg = "0.47.0"
+# Stage characters: GLB models (glTF binary) rasterized on the CPU, the static
+# layers (backdrop, ribbon strips) drawn with tiny-skia.
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }
+tiny-skia = "0.11.4"
+serde_json = { workspace = true }
 
 # Shipping / CI build (`cargo build --release`): optimize for binary size so the
 # self-update downloads stay small. Slower to compile — use `--profile fast`

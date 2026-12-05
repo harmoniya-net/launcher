@@ -1,6 +1,6 @@
 [package]
 name = "harmoniya-launch"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 description = "Game install/launch pipeline (opys_runtime) and game process lifecycle."

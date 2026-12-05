@@ -3,19 +3,34 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::http;
 
-const CMS_GRAPHQL_URL: &str = "https://one.harmoniya.net/api/graphql";
-/// Where `banner`/`logo` R2 object keys resolve to — same bypass-Access path
-/// as the GraphQL API itself (see one.harmoniya.net's alchemy.run.ts).
-const FILES_BASE_URL: &str = "https://one.harmoniya.net/files";
+const CMS_ORIGIN: &str = "https://one.harmoniya.net";
+
+/// The CMS: `one.harmoniya.net`, or `HARMONIYA_CMS_URL` (e.g. a local admin dev
+/// server, `http://localhost:1337`) to try CMS changes before they're deployed.
+pub fn cms_origin() -> &'static str {
+    static ORIGIN: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        std::env::var("HARMONIYA_CMS_URL")
+            .ok()
+            .filter(|v| !v.is_empty())
+            .map(|v| v.trim_end_matches('/').to_string())
+            .unwrap_or_else(|| CMS_ORIGIN.to_string())
+    });
+    &ORIGIN
+}
+
+/// A URL from CMS content: site-relative ones (`/files/…`) are on the CMS.
+pub fn absolute_url(url: &str) -> String {
+    if url.starts_with('/') && !url.starts_with("//") { format!("{}{url}", cms_origin()) } else { url.to_string() }
+}
 
 const QUERY: &str = r#"query Modpacks {
   modpacks {
-    id title summary version bundleUrl maintaining order description
+    id title summary version bundleUrl maintaining order description descriptionBlocks model
+    mods { name side } color
     banner
     status { online max }
     servers { title }
     project { id title order logo }
-    announcements { body date }
   }
 }"#;
 
@@ -29,7 +44,7 @@ where T: Default + Deserialize<'de>, D: Deserializer<'de> {
 /// empty means unset. `None` either way so callers keep treating a missing
 /// image as absent rather than a URL to a 404.
 fn file_url(key: &str) -> Option<String> {
-    (!key.is_empty()).then(|| format!("{FILES_BASE_URL}/{key}"))
+    (!key.is_empty()).then(|| format!("{}/files/{key}", cms_origin()))
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -57,12 +72,6 @@ pub struct Project {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct ModpackAnnouncement {
-    pub body: String,
-    pub date: String,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Modpack {
     pub id: String,
     pub title: String,
@@ -74,10 +83,43 @@ pub struct Modpack {
     #[serde(default)] pub banner: Option<ModpackBanner>,
     #[serde(default)] pub maintaining: bool,
     #[serde(default)] pub order: i32,
+    /// Markdown; the older format, shown when there are no `description_blocks`.
     #[serde(default)] pub description: Option<String>,
+    /// The description as a BlockNote document (JSON), written in the CMS's editor.
+    #[serde(default)] pub description_blocks: Option<String>,
+    /// The `.glb` shown on the modpack's stage, as an absolute URL; `None` for the
+    /// launcher's default model.
+    #[serde(default)] pub model: Option<String>,
+    /// The mods the launcher lists, as written in the CMS.
+    #[serde(default)] pub mods: Vec<ModpackMod>,
+    /// The pack's accent color (`0xrrggbb`), if the CMS sets one.
+    #[serde(default)] pub color: Option<u32>,
     #[serde(default)] pub status: Option<ServerStatus>,
     pub project: Project,
-    #[serde(default, deserialize_with = "null_default")] pub announcements: Vec<ModpackAnnouncement>,
+}
+
+/// `#rrggbb` (as the CMS stores it) as `0xrrggbb`; anything else is no color.
+fn parse_color(s: &str) -> Option<u32> {
+    let hex = s.trim().strip_prefix('#')?;
+    (hex.len() == 6).then(|| u32::from_str_radix(hex, 16).ok()).flatten()
+}
+
+/// One mod of a modpack, as the CMS lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ModpackMod {
+    pub name: String,
+    pub side: ModSide,
+}
+
+/// Which side of the modpack a mod belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum ModSide {
+    Tech,
+    Magic,
+    /// Also anything newer the CMS may add.
+    #[serde(other)]
+    Common,
 }
 
 #[derive(Clone, Debug)]
@@ -101,11 +143,14 @@ struct RawModpack {
     #[serde(default)] maintaining: bool,
     #[serde(default)] order: i32,
     #[serde(default)] description: String,
+    #[serde(rename = "descriptionBlocks", default, deserialize_with = "null_default")] description_blocks: String,
     #[serde(default)] banner: String,
+    #[serde(default, deserialize_with = "null_default")] model: String,
+    #[serde(default, deserialize_with = "null_default")] mods: Vec<ModpackMod>,
+    #[serde(default, deserialize_with = "null_default")] color: String,
     status: RawStatus,
     #[serde(default)] servers: Vec<RawServerRef>,
     project: RawProject,
-    #[serde(default, deserialize_with = "null_default")] announcements: Vec<ModpackAnnouncement>,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +188,11 @@ impl RawModpack {
             maintaining: self.maintaining,
             order: self.order,
             description: (!self.description.is_empty()).then_some(self.description),
+            description_blocks: (!self.description_blocks.trim().is_empty() && self.description_blocks.trim() != "[]")
+                .then_some(self.description_blocks),
+            model: file_url(&self.model),
+            mods: self.mods,
+            color: parse_color(&self.color),
             // No servers configured for this modpack yet == no status to show,
             // same as petal omitting `status` entirely; a configured-but-down
             // server still reports Some({online: 0, ..}) via mcping.
@@ -154,7 +204,6 @@ impl RawModpack {
                 order: self.project.order,
                 logo: ProjectLogo { url: file_url(&self.project.logo) },
             },
-            announcements: self.announcements,
         }
     }
 }
@@ -169,7 +218,7 @@ struct GqlData {
 
 pub async fn fetch_all() -> Result<Vec<Modpack>> {
     let raw = http::client()
-        .post(CMS_GRAPHQL_URL)
+        .post(format!("{}/api/graphql", cms_origin()))
         .json(&serde_json::json!({ "query": QUERY }))
         .send()
         .await
@@ -223,7 +272,7 @@ mod tests {
     use super::*;
 
     /// One real modpack's shape from `one.harmoniya.net/api/graphql` (banner/
-    /// logo as bare R2 keys, `status` always present, `announcements: null`)
+    /// logo as bare R2 keys, `status` always present)
     /// plus a second, server-less entry to exercise the "no status" path.
     const RESPONSE: &str = r##"{
       "data": {
@@ -234,15 +283,16 @@ mod tests {
             "bundleUrl": "https://gitlab.com/api/v4/projects/87490662/packages/generic/arcanetech/main/client.opys",
             "maintaining": false, "order": 1, "description": "# ArcaneTech",
             "banner": "banners/faf0cbfc-84db-44a4-94b7-639ea5be1e06.png",
-            "announcements": null,
             "project": {"id":"harmoniya","title":"Harmoniya","order":0,"logo":"logos/ef5a5670-2674-43b8-9f80-efef15e5550f.svg"},
             "servers": [{"title":"Main"}],
+            "color": "#A855F7",
+            "mods": [{"name":"Thaumcraft","side":"MAGIC"},{"name":"EnderIO","side":"TECH"},{"name":"Chisel","side":"SOMETHING_NEW"}],
             "status": {"online": 1, "max": 100}
           },
           {
             "id": "upcoming", "title": "Upcoming", "summary": "", "version": "",
             "bundleUrl": "", "maintaining": false, "order": 2, "description": "",
-            "banner": "", "announcements": null,
+            "banner": "",
             "project": {"id":"harmoniya","title":"Harmoniya","order":0,"logo":""},
             "servers": [],
             "status": {"online": 0, "max": 0}
@@ -268,6 +318,16 @@ mod tests {
             m.project.logo.url.as_deref(),
             Some("https://one.harmoniya.net/files/logos/ef5a5670-2674-43b8-9f80-efef15e5550f.svg")
         );
+        assert_eq!(
+            m.mods.iter().map(|x| (x.name.as_str(), x.side)).collect::<Vec<_>>(),
+            [("Thaumcraft", ModSide::Magic), ("EnderIO", ModSide::Tech), ("Chisel", ModSide::Common)],
+            "an unknown side reads as common"
+        );
+        assert!(items[1].mods.is_empty(), "no `mods` -> none");
+        assert_eq!(m.color, Some(0xa855f7));
+        assert_eq!(items[1].color, None, "no color -> the launcher picks one");
+        assert_eq!(parse_color("#12345"), None);
+        assert_eq!(parse_color("red"), None);
         assert!(m.status.is_some(), "has a server -> status carries the live ping result");
         assert_eq!(m.status.as_ref().unwrap().online, 1);
         assert_eq!(

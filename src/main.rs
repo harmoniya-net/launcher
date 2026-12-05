@@ -10,8 +10,8 @@ mod logo;
 mod shell;
 mod state;
 mod theme;
+mod ui;
 mod views;
-mod widgets;
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -55,17 +55,26 @@ fn main() {
             // Plug reqwest into GPUI so img(url) loads remote textures.
             cx.set_http_client(Arc::new(gpui_http::GpuiHttpClient::new()));
 
-            // Bundle Inter — the only font family the UI uses, so it renders
+            // Bundle the fonts the UI uses (DejaVu Sans and Sans Mono), so it renders
             // identically everywhere without depending on installed system fonts.
+            // The mono ones also draw SVG text (the mod ribbons' labels); Twemoji
+            // draws emoji in descriptions (`ui::emoji`).
+            const MONO: &[u8] = include_bytes!("../assets/fonts/DejaVuSansMono.ttf");
+            const MONO_BOLD: &[u8] = include_bytes!("../assets/fonts/DejaVuSansMono-Bold.ttf");
             let fonts: Vec<Cow<'static, [u8]>> = vec![
-                Cow::Borrowed(include_bytes!("../assets/fonts/Inter-Regular.ttf")),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Inter-Medium.ttf")),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Inter-SemiBold.ttf")),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Inter-Bold.ttf")),
+                Cow::Borrowed(include_bytes!("../assets/fonts/DejaVuSans.ttf")),
+                Cow::Borrowed(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf")),
+                Cow::Borrowed(include_bytes!("../assets/fonts/DejaVuSans-Oblique.ttf")),
+                Cow::Borrowed(include_bytes!("../assets/fonts/DejaVuSans-BoldOblique.ttf")),
+                Cow::Borrowed(MONO),
+                Cow::Borrowed(MONO_BOLD),
+                Cow::Borrowed(include_bytes!("../assets/fonts/TwemojiMozilla.ttf")),
             ];
             if let Err(e) = cx.text_system().add_fonts(fonts) {
-                tracing::warn!(error = %harmoniya_api::obs::Chain(&e), "failed to load bundled Inter fonts");
+                tracing::warn!(error = %harmoniya_api::obs::Chain(&e), "failed to load bundled fonts");
             }
+            gpui::register_svg_font(MONO);
+            gpui::register_svg_font(MONO_BOLD);
 
             let state = AppState::boot(cx);
 
@@ -84,38 +93,32 @@ fn main() {
             // window with an updating screen, download it, and relaunch.
             state.update(cx, |s, cx| s.check_for_update(cx));
 
-            let bounds = Bounds::centered(None, size(px(1200.), px(760.)), cx);
+            // The layout is designed for one size (three columns, the character stage
+            // and the ribbons under Play), so the window is fixed at 1280×720. On Linux
+            // the vendored gpui sends min = max size for it, so tiling compositors float
+            // it (see vendor/gpui/HARMONIYA_PATCH.md).
+            let bounds = Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx);
             let window = cx
                 .open_window(
                     WindowOptions {
                         window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        // The launcher's top bar is the titlebar: no system one.
                         titlebar: Some(gpui::TitlebarOptions {
                             title: Some("Harmoniya".into()),
-                            ..Default::default()
+                            appears_transparent: true,
+                            traffic_light_position: Some(gpui::point(px(14.), px(13.))),
                         }),
+                        window_decorations: Some(gpui::WindowDecorations::Client),
+                        is_resizable: false,
                         app_id: Some("net.harmoniya.launcher".into()),
-                        // Below this the two-pane layout (448px sidebar + content)
-                        // starts to crowd; keep the window usable.
-                        window_min_size: Some(size(px(1280.), px(720.))),
+                        window_min_size: Some(size(px(WINDOW_W), px(WINDOW_H))),
                         ..Default::default()
                     },
                     move |window, cx| {
                         // Closing the window hides it to the tray when "close to
                         // tray" is on (the default), otherwise it quits the app.
                         window.on_window_should_close(cx, |window, cx| {
-                            let close_to_tray = cx
-                                .try_global::<AppStateHandle>()
-                                .map(|h| h.0.read(cx).settings.close_to_tray)
-                                .unwrap_or(true);
-                            // Only hide to the tray if a tray actually exists to
-                            // restore from — otherwise (e.g. no tray host on bare
-                            // wlroots) the window would vanish unrecoverably, so
-                            // fall back to quitting.
-                            if close_to_tray && crate::shell::tray::is_available() {
-                                crate::shell::window_ctl::hide(window, cx);
-                            } else {
-                                begin_quit(cx);
-                            }
+                            close_main_window(window, cx);
                             // Either way we never let GPUI close the window itself:
                             // closing the last window stops its loop, which would
                             // skip the graceful game shutdown that `begin_quit` runs.
@@ -156,6 +159,22 @@ fn main() {
             })
             .detach();
         });
+}
+
+const WINDOW_W: f32 = 1280.;
+const WINDOW_H: f32 = 720.;
+
+/// The window's close: hide to the tray when "close to tray" is on (the default),
+/// otherwise quit. Only hides if a tray actually exists to restore from (e.g. no
+/// tray host on bare wlroots), else the window would vanish unrecoverably.
+pub fn close_main_window(window: &mut gpui::Window, cx: &mut App) {
+    let close_to_tray =
+        cx.try_global::<AppStateHandle>().map(|h| h.0.read(cx).settings.close_to_tray).unwrap_or(true);
+    if close_to_tray && crate::shell::tray::is_available() {
+        crate::shell::window_ctl::hide(window, cx);
+    } else {
+        begin_quit(cx);
+    }
 }
 
 /// Spin up the tray and forward its commands onto the GPUI foreground loop.

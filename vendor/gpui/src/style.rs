@@ -425,6 +425,9 @@ impl TextStyle {
     /// Create a new text style with the given highlighting applied.
     pub fn highlight(mut self, style: impl Into<HighlightStyle>) -> Self {
         let style = style.into();
+        if let Some(family) = style.font_family {
+            self.font_family = SharedString::new_static(family);
+        }
         if let Some(weight) = style.font_weight {
             self.font_weight = weight;
         }
@@ -514,6 +517,9 @@ pub struct HighlightStyle {
 
     /// Similar to the CSS `opacity` property, this will cause the text to be less vibrant.
     pub fade_out: Option<f32>,
+
+    /// HARMONIYA PATCH: the font family for this range (e.g. a color emoji font).
+    pub font_family: Option<&'static str>,
 }
 
 impl Eq for HighlightStyle {}
@@ -526,6 +532,7 @@ impl Hash for HighlightStyle {
         self.background_color.hash(state);
         self.underline.hash(state);
         self.strikethrough.hash(state);
+        self.font_family.hash(state);
         state.write_u32(u32::from_be_bytes(
             self.fade_out.map(|f| f.to_be_bytes()).unwrap_or_default(),
         ));
@@ -866,6 +873,7 @@ impl From<&TextStyle> for HighlightStyle {
             underline: other.underline,
             strikethrough: other.strikethrough,
             fade_out: None,
+            font_family: None, // HARMONIYA PATCH
         }
     }
 }
@@ -898,6 +906,7 @@ impl HighlightStyle {
             background_color: other.background_color.or(self.background_color),
             underline: other.underline.or(self.underline),
             strikethrough: other.strikethrough.or(self.strikethrough),
+            font_family: other.font_family.or(self.font_family),
             fade_out: other
                 .fade_out
                 .map(|source_fade| {

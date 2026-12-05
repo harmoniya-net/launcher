@@ -74,7 +74,6 @@ pub struct Strings {
     pub stop: &'static str,
     pub play_maintenance: &'static str,
     pub play_offline: &'static str,
-    pub play_sign_in: &'static str,
     pub play_no_access: &'static str,
 
     // Server card status badge
@@ -84,15 +83,10 @@ pub struct Strings {
     // Server list
     pub loading: &'static str,
     pub no_modpacks: &'static str,
-    pub favourites: &'static str,
 
     // Description pane
-    pub select_server: &'static str,
 
     // News
-    pub news_header: &'static str,
-    pub no_news: &'static str,
-    pub news_modal_title: &'static str,
 
     // Login screen
     pub login_title: &'static str,
@@ -106,9 +100,7 @@ pub struct Strings {
     pub login_expired: &'static str,
 
     // Settings sidebar nav (shared with the tab titles)
-    pub nav_back: &'static str,
     pub skin: &'static str,
-    pub launcher: &'static str,
     pub nav_logout: &'static str,
 
     // Skin form
@@ -125,18 +117,12 @@ pub struct Strings {
     pub saved: &'static str,
     pub resetting: &'static str,
     pub reset_done: &'static str,
-    pub browse: &'static str,
     pub drag_to_rotate: &'static str,
 
     // Launcher settings tab
-    pub install_dir: &'static str,
     pub install_dir_desc: &'static str,
-    pub pick: &'static str,
-    pub hide_to_tray: &'static str,
     pub hide_to_tray_desc: &'static str,
-    pub language: &'static str,
     pub language_desc: &'static str,
-    pub update_title: &'static str,
     pub update_desc: &'static str,
     pub update_now: &'static str,
     pub update_checking: &'static str,
@@ -145,13 +131,10 @@ pub struct Strings {
     pub update_failed: &'static str,
 
     // Per-modpack settings modal
-    pub modpack_settings_title: &'static str,
-    pub select_modpack: &'static str,
     pub no_modpack_settings: &'static str,
     pub modpack_settings_loading: &'static str,
     pub modpack_settings_failed: &'static str,
     pub not_set: &'static str,
-    pub reset: &'static str,
 
     // Launch modal
     pub preparing: &'static str,
@@ -185,6 +168,25 @@ pub struct Strings {
     pub updating_title: &'static str,
     pub update_done: &'static str,
     pub restarting: &'static str,
+
+    // Launcher screen (titlebar, options, skin dialog, descriptions)
+    pub account: &'static str,
+    pub settings: &'static str,
+    pub install_dir_title: &'static str,
+    pub hide_to_tray_title: &'static str,
+    pub language_title: &'static str,
+    pub update_title_short: &'static str,
+    pub no_upload_permission: &'static str,
+    pub skin_shape: &'static str,
+    pub image_unreadable: &'static str,
+    pub image_load_failed: &'static str,
+    pub no_skin: &'static str,
+    pub history_saved: &'static str,
+    pub history_skins: &'static str,
+    pub history_capes: &'static str,
+    pub history_skins_empty: &'static str,
+    pub history_capes_empty: &'static str,
+    pub video_open_in_browser: &'static str,
 }
 
 impl Strings {
@@ -233,7 +235,6 @@ static UK: Strings = Strings {
     stop: "Зупинити",
     play_maintenance: "Тех. роботи",
     play_offline: "Сервер офлайн",
-    play_sign_in: "Увійдіть",
     play_no_access: "Немає доступу",
 
     status_maintenance: "Тех. Роботи",
@@ -241,13 +242,8 @@ static UK: Strings = Strings {
 
     loading: "Завантаження…",
     no_modpacks: "Поки що немає модпаків",
-    favourites: "ОБРАНЕ",
 
-    select_server: "Оберіть сервер",
 
-    news_header: "НОВИНИ",
-    no_news: "Поки що немає новин",
-    news_modal_title: "Новина",
 
     login_title: "Вхід",
     login_subtitle: "Увійти в акаунт",
@@ -259,9 +255,7 @@ static UK: Strings = Strings {
     login_denied: "Вхід відхилено в браузері",
     login_expired: "Час на підтвердження минув. Спробуйте ще раз.",
 
-    nav_back: "Назад",
     skin: "Скін",
-    launcher: "Лаунчер",
     nav_logout: "Вийти",
 
     skin_file: "ФАЙЛ СКІНУ",
@@ -277,17 +271,11 @@ static UK: Strings = Strings {
     saved: "Збережено!",
     resetting: "Скидання...",
     reset_done: "Скинуто",
-    browse: "Вибрати",
     drag_to_rotate: "Перетягни для обертання",
 
-    install_dir: "ТЕКА ВСТАНОВЛЕННЯ",
     install_dir_desc: "Куди завантажуються та встановлюються файли модпаків.",
-    pick: "Обрати",
-    hide_to_tray: "ХОВАТИ У ТРЕЙ",
     hide_to_tray_desc: "Замість закриття вікна лаунчер ховатиметься у трей.",
-    language: "МОВА",
     language_desc: "Мова інтерфейсу лаунчера.",
-    update_title: "ОНОВЛЕННЯ",
     update_desc: "Лаунчер оновлюється сам. Кнопка перевірить і встановить нову версію просто зараз.",
     update_now: "Оновити лаунчер",
     update_checking: "Перевірка…",
@@ -295,13 +283,10 @@ static UK: Strings = Strings {
     update_busy: "Спершу закрийте гру",
     update_failed: "Не вдалося оновити",
 
-    modpack_settings_title: "Налаштування модпаку",
-    select_modpack: "Оберіть модпак",
     no_modpack_settings: "Для цього модпаку немає налаштувань.",
     modpack_settings_loading: "Завантаження налаштувань…",
     modpack_settings_failed: "Не вдалося завантажити налаштування модпаку.",
     not_set: "не вибрано",
-    reset: "Скинути",
 
     preparing: "Підготовка…",
     game_starting: "Гра запускається…",
@@ -331,6 +316,24 @@ static UK: Strings = Strings {
     updating_title: "Оновлення",
     update_done: "Готово",
     restarting: "Перезапуск…",
+
+    account: "акаунт",
+    settings: "налаштування",
+    install_dir_title: "Тека встановлення",
+    hide_to_tray_title: "Ховати у трей",
+    language_title: "Мова",
+    update_title_short: "Оновлення",
+    no_upload_permission: "Немає дозволу завантажувати це",
+    skin_shape: "Скін має бути квадратним або вдвічі ширшим за висоту, від 64px",
+    image_unreadable: "Не вдалося прочитати зображення",
+    image_load_failed: "не вдалося завантажити зображення",
+    no_skin: "скін не обрано",
+    history_saved: "Збережені",
+    history_skins: "скіни",
+    history_capes: "плащі",
+    history_skins_empty: "Збережені скіни з'являться тут",
+    history_capes_empty: "Збережені плащі з'являться тут",
+    video_open_in_browser: "відкрити відео в браузері",
 };
 
 static EN: Strings = Strings {
@@ -345,7 +348,6 @@ static EN: Strings = Strings {
     stop: "Stop",
     play_maintenance: "Maintenance",
     play_offline: "Server offline",
-    play_sign_in: "Sign in",
     play_no_access: "No access",
 
     status_maintenance: "Maintenance",
@@ -353,13 +355,8 @@ static EN: Strings = Strings {
 
     loading: "Loading…",
     no_modpacks: "No modpacks yet",
-    favourites: "FAVOURITES",
 
-    select_server: "Select a server",
 
-    news_header: "NEWS",
-    no_news: "No news yet",
-    news_modal_title: "News",
 
     login_title: "Sign in",
     login_subtitle: "Log in to your account",
@@ -371,9 +368,7 @@ static EN: Strings = Strings {
     login_denied: "Sign-in was denied in the browser",
     login_expired: "The code expired. Try again.",
 
-    nav_back: "Back",
     skin: "Skin",
-    launcher: "Launcher",
     nav_logout: "Log out",
 
     skin_file: "SKIN FILE",
@@ -389,17 +384,11 @@ static EN: Strings = Strings {
     saved: "Saved!",
     resetting: "Resetting...",
     reset_done: "Reset",
-    browse: "Browse",
     drag_to_rotate: "Drag to rotate",
 
-    install_dir: "INSTALL FOLDER",
     install_dir_desc: "Where modpack files are downloaded and installed.",
-    pick: "Browse",
-    hide_to_tray: "HIDE TO TRAY",
     hide_to_tray_desc: "Closing the window hides the launcher to the tray instead of quitting.",
-    language: "LANGUAGE",
     language_desc: "Launcher interface language.",
-    update_title: "UPDATES",
     update_desc: "The launcher updates itself. This checks and installs a new version right now.",
     update_now: "Update launcher",
     update_checking: "Checking…",
@@ -407,13 +396,10 @@ static EN: Strings = Strings {
     update_busy: "Close the game first",
     update_failed: "Update failed",
 
-    modpack_settings_title: "Modpack settings",
-    select_modpack: "Select a modpack",
     no_modpack_settings: "This modpack has no settings.",
     modpack_settings_loading: "Loading settings…",
     modpack_settings_failed: "Couldn't load this modpack's settings.",
     not_set: "not set",
-    reset: "Reset",
 
     preparing: "Preparing…",
     game_starting: "Game is starting…",
@@ -443,6 +429,24 @@ static EN: Strings = Strings {
     updating_title: "Updating",
     update_done: "Done",
     restarting: "Restarting…",
+
+    account: "account",
+    settings: "settings",
+    install_dir_title: "Install folder",
+    hide_to_tray_title: "Hide to tray",
+    language_title: "Language",
+    update_title_short: "Updates",
+    no_upload_permission: "You are not allowed to upload this",
+    skin_shape: "A skin must be square or twice as wide as tall, from 64px",
+    image_unreadable: "Could not read the image",
+    image_load_failed: "could not load the image",
+    no_skin: "no skin chosen",
+    history_saved: "Saved",
+    history_skins: "skins",
+    history_capes: "capes",
+    history_skins_empty: "Saved skins will appear here",
+    history_capes_empty: "Saved capes will appear here",
+    video_open_in_browser: "open the video in the browser",
 };
 
 // ── Parametric strings ───────────────────────────────────────────────────────
@@ -501,90 +505,3 @@ pub fn discord_installing(modpack: &str) -> String {
 
 // ── Relative time ("5 хвилин тому" / "5 minutes ago") ───────────────────────
 
-#[derive(Clone, Copy)]
-enum Unit {
-    Minute,
-    Hour,
-    Day,
-    Week,
-    Month,
-    Year,
-}
-
-/// Render an elapsed-seconds difference as a coarse relative time in the
-/// current language. Bucket thresholds mirror the news panel's original logic.
-pub fn relative_time(secs: u64) -> String {
-    if secs < 60 {
-        return match current() {
-            Lang::Uk => "щойно",
-            Lang::En => "just now",
-        }
-        .into();
-    }
-    let mins = secs / 60;
-    if mins < 60 {
-        return ago(mins, Unit::Minute);
-    }
-    let hours = mins / 60;
-    if hours < 24 {
-        return ago(hours, Unit::Hour);
-    }
-    let days = hours / 24;
-    if days < 7 {
-        return ago(days, Unit::Day);
-    }
-    let weeks = days / 7;
-    if weeks < 5 {
-        return ago(weeks, Unit::Week);
-    }
-    let months = days / 30;
-    if months < 12 {
-        return ago(months, Unit::Month);
-    }
-    ago(days / 365, Unit::Year)
-}
-
-fn ago(n: u64, unit: Unit) -> String {
-    match current() {
-        Lang::Uk => {
-            let (one, few, many) = match unit {
-                Unit::Minute => ("хвилину", "хвилини", "хвилин"),
-                Unit::Hour => ("годину", "години", "годин"),
-                Unit::Day => ("день", "дні", "днів"),
-                Unit::Week => ("тиждень", "тижні", "тижнів"),
-                Unit::Month => ("місяць", "місяці", "місяців"),
-                Unit::Year => ("рік", "роки", "років"),
-            };
-            format!("{n} {} тому", uk_plural(n, one, few, many))
-        }
-        Lang::En => {
-            let word = match unit {
-                Unit::Minute => "minute",
-                Unit::Hour => "hour",
-                Unit::Day => "day",
-                Unit::Week => "week",
-                Unit::Month => "month",
-                Unit::Year => "year",
-            };
-            if n == 1 {
-                format!("1 {word} ago")
-            } else {
-                format!("{n} {word}s ago")
-            }
-        }
-    }
-}
-
-/// Ukrainian three-form plural: 1/21/31 → one, 2–4/22–24 → few (except
-/// 12–14), everything else → many.
-fn uk_plural<'a>(n: u64, one: &'a str, few: &'a str, many: &'a str) -> &'a str {
-    let n10 = n % 10;
-    let n100 = n % 100;
-    if n10 == 1 && n100 != 11 {
-        one
-    } else if (2..=4).contains(&n10) && !(12..=14).contains(&n100) {
-        few
-    } else {
-        many
-    }
-}

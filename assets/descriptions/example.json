@@ -1,0 +1,1323 @@
+[
+  {
+    "id": "b1",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 1
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Заголовок першого рівня",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b2",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Звичайний абзац. Далі — кожна можливість опису, яку підтримує лаунчер, по одній.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b3",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Стилі тексту",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b4",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Текст буває ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "жирним",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "курсивом",
+        "styles": {
+          "italic": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "підкресленим",
+        "styles": {
+          "underline": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ", ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "закресленим",
+        "styles": {
+          "strike": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " і ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "кодом",
+        "styles": {
+          "code": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ". Стилі поєднуються: ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "жирний курсив з підкресленням",
+        "styles": {
+          "bold": true,
+          "italic": true,
+          "underline": true
+        }
+      },
+      {
+        "type": "text",
+        "text": ".",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b5",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Посилання відкриваються в браузері: ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "https://www.blocknotejs.org",
+        "content": [
+          {
+            "type": "text",
+            "text": "сайт BlockNote",
+            "styles": {}
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": ", а ось ",
+        "styles": {}
+      },
+      {
+        "type": "link",
+        "href": "https://harmoniya.net",
+        "content": [
+          {
+            "type": "text",
+            "text": "жирне посилання",
+            "styles": {
+              "bold": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": ".",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b6",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 3
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Кольори тексту",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b7",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "gray",
+        "styles": {
+          "textColor": "gray"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "brown",
+        "styles": {
+          "textColor": "brown"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "red",
+        "styles": {
+          "textColor": "red"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "orange",
+        "styles": {
+          "textColor": "orange"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "yellow",
+        "styles": {
+          "textColor": "yellow"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "green",
+        "styles": {
+          "textColor": "green"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "blue",
+        "styles": {
+          "textColor": "blue"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "purple",
+        "styles": {
+          "textColor": "purple"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "pink",
+        "styles": {
+          "textColor": "pink"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b8",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 3
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Фон тексту",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b9",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "gray",
+        "styles": {
+          "backgroundColor": "gray"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "brown",
+        "styles": {
+          "backgroundColor": "brown"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "red",
+        "styles": {
+          "backgroundColor": "red"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "orange",
+        "styles": {
+          "backgroundColor": "orange"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "yellow",
+        "styles": {
+          "backgroundColor": "yellow"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "green",
+        "styles": {
+          "backgroundColor": "green"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "blue",
+        "styles": {
+          "backgroundColor": "blue"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "purple",
+        "styles": {
+          "backgroundColor": "purple"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "pink",
+        "styles": {
+          "backgroundColor": "pink"
+        }
+      },
+      {
+        "type": "text",
+        "text": " ",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b10",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Кольори блоків",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b11",
+    "type": "paragraph",
+    "props": {
+      "textColor": "blue",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Весь абзац синім кольором.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b12",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "yellow",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Весь абзац на жовтому фоні — для важливих оголошень.",
+        "styles": {
+          "bold": true
+        }
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b13",
+    "type": "paragraph",
+    "props": {
+      "textColor": "red",
+      "backgroundColor": "red",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Червоний текст на червоному фоні.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b14",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Вирівнювання",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b15",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Текст ліворуч (типово).",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b16",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "center"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Текст по центру.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b17",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "right"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Текст праворуч.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b18",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Списки",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b19",
+    "type": "bulletListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Маркований список",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b23",
+    "type": "bulletListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Пункт з ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "форматуванням",
+        "styles": {
+          "bold": true
+        }
+      }
+    ],
+    "children": [
+      {
+        "id": "b21",
+        "type": "bulletListItem",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Вкладений пункт",
+            "styles": {}
+          }
+        ],
+        "children": [
+          {
+            "id": "b20",
+            "type": "bulletListItem",
+            "props": {
+              "textColor": "default",
+              "backgroundColor": "default",
+              "textAlignment": "left"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Ще глибше",
+                "styles": {}
+              }
+            ],
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "b22",
+        "type": "bulletListItem",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Другий вкладений",
+            "styles": {}
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b24",
+    "type": "bulletListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Останній пункт",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b25",
+    "type": "numberedListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Нумерований список",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b28",
+    "type": "numberedListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Другий крок",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b26",
+        "type": "numberedListItem",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Вкладена нумерація",
+            "styles": {}
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "b27",
+        "type": "numberedListItem",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Ще один вкладений крок",
+            "styles": {}
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b29",
+    "type": "numberedListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Третій крок",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b30",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Нумерація може починатися не з одиниці:",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b31",
+    "type": "numberedListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "start": 7
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Сьомий пункт",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b32",
+    "type": "numberedListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Восьмий пункт",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b33",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 3
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Чеклист",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b34",
+    "type": "checkListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "checked": true
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Виконане завдання",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b35",
+    "type": "checkListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "checked": true
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Ще одне виконане",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b36",
+    "type": "checkListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "checked": false
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Невиконане завдання",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b37",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 3
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Розгортний блок",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b40",
+    "type": "toggleListItem",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Розгортний пункт (завжди відкритий)",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b38",
+        "type": "paragraph",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Вміст розгортного блоку: будь-які блоки всередині.",
+            "styles": {}
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "b39",
+        "type": "bulletListItem",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Наприклад, список",
+            "styles": {}
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b41",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Цитата",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b42",
+    "type": "quote",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Цитата виділяється смугою кольору збірки. ",
+        "styles": {}
+      },
+      {
+        "type": "text",
+        "text": "Стилі",
+        "styles": {
+          "bold": true
+        }
+      },
+      {
+        "type": "text",
+        "text": " працюють і тут.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b43",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Код",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b44",
+    "type": "codeBlock",
+    "props": {
+      "language": "bash"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "java -Xmx6G -jar server.jar nogui\n\n# порожній рядок вище зберігається",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b45",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Вкладені блоки",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b48",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Абзац із дочірніми блоками:",
+        "styles": {}
+      }
+    ],
+    "children": [
+      {
+        "id": "b46",
+        "type": "paragraph",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Дочірній абзац показується з відступом.",
+            "styles": {}
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "b47",
+        "type": "quote",
+        "props": {
+          "textColor": "default",
+          "backgroundColor": "default",
+          "textAlignment": "left"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "І цитата теж.",
+            "styles": {}
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "b49",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [],
+    "children": []
+  },
+  {
+    "id": "b50",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Вище — порожній абзац (порожній рядок у редакторі).",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b51",
+    "type": "divider",
+    "props": {},
+    "children": []
+  },
+  {
+    "id": "m1",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Зображення",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "m2",
+    "type": "image",
+    "props": {
+      "textAlignment": "center",
+      "backgroundColor": "default",
+      "name": "privilege-plus.webp",
+      "url": "https://harmoniya.net/privilege-plus.webp",
+      "caption": "Зображення з підписом, по центру, ширина 320",
+      "showPreview": true,
+      "previewWidth": 320
+    },
+    "children": []
+  },
+  {
+    "id": "m3",
+    "type": "heading",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left",
+      "level": 2
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Відео",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "m4",
+    "type": "paragraph",
+    "props": {
+      "textColor": "default",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Відео стримиться прямо в лаунчері (тут — HLS-потік зі звуком). Натисніть, щоб відтворити.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "m5",
+    "type": "video",
+    "props": {
+      "textAlignment": "left",
+      "backgroundColor": "default",
+      "name": "test stream",
+      "url": "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4",
+      "caption": "Тестовий потік Mux (Big Buck Bunny)",
+      "showPreview": true,
+      "previewWidth": 720
+    },
+    "children": []
+  },
+  {
+    "id": "m6",
+    "type": "paragraph",
+    "props": {
+      "textColor": "gray",
+      "backgroundColor": "default",
+      "textAlignment": "left"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Таблиці, аудіо та файли поки пропускаються.",
+        "styles": {}
+      }
+    ],
+    "children": []
+  },
+  {
+    "id": "b54",
+    "type": "paragraph",
+    "props": {
+      "textColor": "gray",
+      "backgroundColor": "default",
+      "textAlignment": "center"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Гарної гри!",
+        "styles": {
+          "italic": true
+        }
+      }
+    ],
+    "children": []
+  }
+]

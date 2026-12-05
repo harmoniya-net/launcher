@@ -53,7 +53,7 @@ fn bin_path_in_archive() -> &'static str {
 fn latest_version() -> Result<String> {
     harmoniya_api::http::handle().block_on(async {
         let client = reqwest::Client::builder()
-            .user_agent(concat!("harmoniya-launcher/", env!("CARGO_PKG_VERSION")))
+            .user_agent(harmoniya_api::http::user_agent())
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))

@@ -3,8 +3,8 @@
 //! The launcher holds a player-scoped, read-only `GET /events` socket (opened
 //! with the bifrost JWT, never an API key) and resolves its own permissions
 //! with `jus-client`, the same way a Minecraft server does from the full
-//! feed. Every check runs at the [`LAUNCHER_SCOPE`] scope (grants at
-//! `default` apply there too); the state itself carries every scope.
+//! feed. The state carries every scope; see [`Permissions`] for which check
+//! runs in which.
 
 use std::sync::{Arc, Mutex};
 
@@ -18,7 +18,7 @@ use crate::auth::{self, SessionStore};
 use crate::http;
 
 pub const JUS_EVENTS_URL: &str = "wss://jus.harmoniya.net/events";
-/// The scope every launcher check resolves in.
+/// The scope of the account-wide checks (textures, admin).
 pub const LAUNCHER_SCOPE: &str = "launcher";
 
 /// The live connection. Dropping it closes the socket.
@@ -78,60 +78,73 @@ fn jwt_uuid(jwt: &str) -> Option<String> {
     Some(jus_client::normalize_uuid(claims.get("uuid")?.as_str()?))
 }
 
-/// A snapshot of one player's permissions, resolved at [`LAUNCHER_SCOPE`].
+/// A snapshot of one player's permissions. Modpack checks resolve in the
+/// modpack's scope (its id, the scope its servers use); account-wide ones in
+/// [`LAUNCHER_SCOPE`]. Grants at `default` apply in every scope, so a node
+/// granted there covers every modpack.
+///
+/// Nodes:
+/// - `launcher.admin`: every launcher permission (in that scope);
+/// - `launcher.modpack.view` / `.play` / `.bypass` (play during maintenance);
+/// - `launcher.feature.<name>`: a bundle's optional feature;
+/// - `launcher.texture.skin` / `.skin.hd` / `.cape` / `.cape.hd`.
 #[derive(Clone)]
 pub struct Permissions {
     state: Arc<State>,
     player: String,
 }
 
+pub const ADMIN: &str = "launcher.admin";
+
 impl Permissions {
-    fn has(&self, node: &str) -> bool {
+    fn has(&self, node: &str, scope: &str) -> bool {
         let r = self.state.resolver();
-        r.has(&self.player, "harmoniya.launcher.admin", LAUNCHER_SCOPE) || r.has(&self.player, node, LAUNCHER_SCOPE)
+        r.has(&self.player, ADMIN, scope) || r.has(&self.player, node, scope)
     }
 
     /// Master switch: grants every launcher permission.
     pub fn is_admin(&self) -> bool {
-        self.state.resolver().has(&self.player, "harmoniya.launcher.admin", LAUNCHER_SCOPE)
+        self.state.resolver().has(&self.player, ADMIN, LAUNCHER_SCOPE)
     }
 
-    pub fn can_view_modpack(&self, server: &str) -> bool {
-        self.has(&format!("harmoniya.launcher.modpack.view.{server}"))
+    pub fn can_view_modpack(&self, modpack: &str) -> bool {
+        self.has("launcher.modpack.view", modpack)
     }
 
-    pub fn can_play_modpack(&self, server: &str) -> bool {
-        self.has(&format!("harmoniya.launcher.modpack.play.{server}"))
+    pub fn can_play_modpack(&self, modpack: &str) -> bool {
+        self.has("launcher.modpack.play", modpack)
     }
 
-    pub fn can_bypass_maintenance(&self, server: &str) -> bool {
-        self.has(&format!("harmoniya.launcher.modpack.bypass.{server}"))
+    pub fn can_bypass_maintenance(&self, modpack: &str) -> bool {
+        self.has("launcher.modpack.bypass", modpack)
     }
 
-    pub fn can_view_feature(&self, name: &str) -> bool {
-        self.has(&format!("harmoniya.launcher.feature.{name}"))
+    /// One of `modpack`'s bundle features.
+    pub fn can_view_feature(&self, modpack: &str, name: &str) -> bool {
+        self.has(&format!("launcher.feature.{name}"), modpack)
     }
 
     pub fn can_upload_skin(&self) -> bool {
-        self.has("harmoniya.launcher.texture.skin")
+        self.has("launcher.texture.skin", LAUNCHER_SCOPE)
     }
 
     pub fn can_upload_skin_hd(&self) -> bool {
-        self.has("harmoniya.launcher.texture.skin.hd")
+        self.has("launcher.texture.skin.hd", LAUNCHER_SCOPE)
     }
 
     pub fn can_upload_cape(&self) -> bool {
-        self.has("harmoniya.launcher.texture.cape")
+        self.has("launcher.texture.cape", LAUNCHER_SCOPE)
     }
 
     pub fn can_upload_cape_hd(&self) -> bool {
-        self.has("harmoniya.launcher.texture.cape.hd")
+        self.has("launcher.texture.cape.hd", LAUNCHER_SCOPE)
     }
 
-    /// The player's rank: the text and name color of their `chat.prefix`
-    /// (the `value` metadata of the winning grant, e.g. `&7[&cОмеґа&7] `).
-    pub fn rank(&self) -> Option<(String, Option<u32>)> {
-        let raw = self.state.resolver().meta(&self.player, "chat.prefix", LAUNCHER_SCOPE)?;
+    /// The player's rank on `modpack`'s servers (or the launcher's, with none):
+    /// the text and name color of their `chat.prefix` there (the `value`
+    /// metadata of the winning grant, e.g. `&7[&cОмеґа&7] `).
+    pub fn rank(&self, modpack: Option<&str>) -> Option<(String, Option<u32>)> {
+        let raw = self.state.resolver().meta(&self.player, "chat.prefix", modpack.unwrap_or(LAUNCHER_SCOPE))?;
         let (text, color) = parse_prefix(&raw);
         (!text.is_empty()).then_some((text, color))
     }
@@ -207,32 +220,42 @@ mod tests {
     }
 
     #[test]
-    fn checks_resolve_at_the_launcher_scope() {
+    fn modpack_checks_resolve_in_the_modpacks_scope() {
         let p = perms(json!({
             "groups": [{"name": "default", "priority": 0}, {"name": "omega", "priority": 15}],
             "groupPermissions": [
-                {"group": "default", "scope": "default", "node": "harmoniya.launcher.modpack.play.wizard", "value": true},
+                {"group": "default", "scope": "wizard", "node": "launcher.modpack.view", "value": true},
+                {"group": "default", "scope": "wizard", "node": "launcher.modpack.play", "value": true},
+                {"group": "default", "scope": "default", "node": "launcher.feature.potato", "value": true},
+                {"group": "default", "scope": "technomagic", "node": "launcher.feature.tm_nea", "value": true},
                 {"group": "default", "scope": "default", "node": "chat.prefix", "value": true, "metadata": {"value": "&7[&7Гравець&7] &7"}},
-                {"group": "default", "scope": "technomagic", "node": "harmoniya.launcher.feature.tm_nea", "value": true},
-                {"group": "omega", "scope": "default", "node": "harmoniya.launcher.texture.cape", "value": true},
-                {"group": "omega", "scope": "default", "node": "chat.prefix", "value": true, "metadata": {"value": "&7[&cОмеґа&7] &7"}}
+                {"group": "omega", "scope": "default", "node": "launcher.texture.cape", "value": true},
+                {"group": "omega", "scope": "technomagic", "node": "chat.prefix", "value": true, "metadata": {"value": "&7[&cОмеґа&7] &7"}}
             ],
-            "playerInheritance": [{"player": P, "group": "omega", "scope": "launcher", "value": true}]
+            "playerInheritance": [{"player": P, "group": "omega", "scope": "default", "value": true}]
         }));
-        assert!(p.can_play_modpack("wizard"), "default-scope grants apply at launcher");
-        assert!(!p.can_play_modpack("technomagic"));
-        assert!(!p.can_view_feature("tm_nea"), "a technomagic-scoped grant doesn't");
-        assert!(p.can_upload_cape(), "launcher-scoped membership counts");
+        assert!(p.can_view_modpack("wizard") && p.can_play_modpack("wizard"));
+        assert!(!p.can_view_modpack("technomagic"), "a wizard-scoped grant is only for wizard");
+        assert!(p.can_view_feature("technomagic", "tm_nea"));
+        assert!(!p.can_view_feature("wizard", "tm_nea"), "a technomagic-scoped feature isn't wizard's");
+        assert!(p.can_view_feature("wizard", "potato"), "default-scope grants apply in every modpack");
+        assert!(p.can_upload_cape());
         assert!(!p.is_admin());
-        assert_eq!(p.rank(), Some(("Омеґа".to_owned(), Some(0xFF5555))), "heavier group's prefix wins");
+        assert_eq!(p.rank(Some("technomagic")), Some(("Омеґа".to_owned(), Some(0xFF5555))), "heavier group's prefix there");
+        assert_eq!(p.rank(Some("wizard")), Some(("Гравець".to_owned(), Some(0xAAAAAA))));
+        assert_eq!(p.rank(None), Some(("Гравець".to_owned(), Some(0xAAAAAA))));
     }
 
     #[test]
-    fn admin_grants_everything() {
+    fn admin_grants_everything_in_its_scope() {
         let p = perms(json!({
-            "playerPermissions": [{"player": P, "scope": "launcher", "node": "harmoniya.launcher.admin", "value": true}]
+            "playerPermissions": [{"player": P, "scope": "default", "node": "launcher.admin", "value": true}]
         }));
         assert!(p.is_admin() && p.can_bypass_maintenance("anything") && p.can_upload_skin_hd());
+        let p = perms(json!({
+            "playerPermissions": [{"player": P, "scope": "wizard", "node": "launcher.admin", "value": true}]
+        }));
+        assert!(!p.is_admin() && p.can_bypass_maintenance("wizard") && !p.can_bypass_maintenance("technomagic"));
     }
 }
 

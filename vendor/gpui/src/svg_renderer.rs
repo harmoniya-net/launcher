@@ -5,6 +5,16 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
+// HARMONIYA PATCH: fonts for `<text>` in SVGs, on top of the system ones.
+static EXTRA_FONTS: std::sync::Mutex<Vec<&'static [u8]>> = std::sync::Mutex::new(Vec::new());
+
+/// HARMONIYA PATCH: make a font available to `<text>` in SVGs (call before the first
+/// SVG with text is drawn). The system font list differs per machine; a bundled
+/// font is always there.
+pub fn register_svg_font(data: &'static [u8]) {
+    EXTRA_FONTS.lock().unwrap().push(data);
+}
+
 /// When rendering SVGs, we render them at twice the size to get a higher-quality result.
 pub const SMOOTH_SVG_SCALE_FACTOR: f32 = 2.;
 
@@ -30,6 +40,9 @@ impl SvgRenderer {
         static FONT_DB: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_system_fonts();
+            for data in EXTRA_FONTS.lock().unwrap().iter() {
+                db.load_font_data(data.to_vec()); // HARMONIYA PATCH
+            }
             Arc::new(db)
         });
         let default_font_resolver = usvg::FontResolver::default_font_selector();

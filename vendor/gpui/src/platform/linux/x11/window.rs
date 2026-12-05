@@ -505,6 +505,20 @@ impl X11WindowState {
                 )?;
             }
 
+            // LAUNCHER PATCH: a non-resizable window gets min = max = its size, which
+            // X11 window managers treat as fixed-size (and tiling ones float).
+            // See vendor/gpui/LAUNCHER_PATCH.md.
+            if !params.is_resizable {
+                let mut size_hints = WmSizeHints::new();
+                let fixed = (bounds.size.width.0, bounds.size.height.0);
+                size_hints.min_size = Some(fixed);
+                size_hints.max_size = Some(fixed);
+                check_reply(
+                    || format!("X11 change of WM_SIZE_HINTS failed. fixed size: {:?}", fixed),
+                    size_hints.set_normal_hints(xcb, x_window),
+                )?;
+            }
+
             let reply = get_reply(|| "X11 GetGeometry failed.", xcb.get_geometry(x_window))?;
             if reply.x == 0 && reply.y == 0 {
                 bounds.origin.x.0 += 2;

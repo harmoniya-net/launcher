@@ -87,10 +87,12 @@ pub struct WaylandWindowState {
     acknowledged_first_configure: bool,
     // HARMONIYA PATCH: when true the role objects are destroyed and the surface
     // unmapped (hidden to tray); we skip rendering/committing so it stays gone.
-    // `min_size`/`title` are remembered so `set_hidden(false)` can recreate the
-    // toplevel faithfully. See `set_hidden`.
+    // `min_size`/`fixed_size`/`title` are remembered so `set_hidden(false)` can
+    // recreate the toplevel faithfully. See `set_hidden`.
     hidden: bool,
     min_size: Option<Size<Pixels>>,
+    /// Min = max size of a non-resizable window (see `WaylandWindow::new`).
+    fixed_size: Option<(i32, i32)>,
     title: Option<String>,
     pub surface: wl_surface::WlSurface,
     decoration: Option<zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1>,
@@ -169,6 +171,8 @@ impl WaylandWindowState {
             acknowledged_first_configure: false,
             hidden: false,
             min_size: options.window_min_size,
+            fixed_size: (!options.is_resizable)
+                .then(|| (options.bounds.size.width.0 as i32, options.bounds.size.height.0 as i32)),
             title: None,
             surface,
             decoration,
@@ -309,6 +313,15 @@ impl WaylandWindow {
 
         if let Some(size) = params.window_min_size {
             toplevel.set_min_size(size.width.0 as i32, size.height.0 as i32);
+        }
+
+        // HARMONIYA PATCH: a non-resizable window gets min = max = its size. Wayland has
+        // no "floating" request; tiling compositors (Hyprland, sway) float windows with
+        // a fixed size instead. See vendor/gpui/HARMONIYA_PATCH.md.
+        if !params.is_resizable {
+            let (w, h) = (params.bounds.size.width.0 as i32, params.bounds.size.height.0 as i32);
+            toplevel.set_min_size(w, h);
+            toplevel.set_max_size(w, h);
         }
 
         if let Some(fractional_scale_manager) = globals.fractional_scale_manager.as_ref() {
@@ -1023,6 +1036,11 @@ impl PlatformWindow for WaylandWindow {
             let toplevel = xdg_surface.get_toplevel(&qh, surface.id());
             if let Some(size) = state.min_size {
                 toplevel.set_min_size(size.width.0 as i32, size.height.0 as i32);
+            }
+            // Without these again a tiling compositor would tile (fill) the window.
+            if let Some((w, h)) = state.fixed_size {
+                toplevel.set_min_size(w, h);
+                toplevel.set_max_size(w, h);
             }
             if let Some(app_id) = state.app_id.clone() {
                 toplevel.set_app_id(app_id);

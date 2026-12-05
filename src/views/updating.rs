@@ -54,7 +54,6 @@ fn indeterminate_bar() -> AnyElement {
         .relative()
         .w(px(BAR_W))
         .h(px(4.))
-        .rounded_full()
         .bg(Theme::surface_raised())
         .overflow_hidden()
         .child(
@@ -63,8 +62,7 @@ fn indeterminate_bar() -> AnyElement {
                 .top(px(0.))
                 .h(px(4.))
                 .w(px(SEG_W))
-                .rounded_full()
-                .bg(Theme::accent())
+                        .bg(Theme::accent())
                 .with_animation(
                     SharedString::from("update-bar"),
                     Animation::new(Duration::from_millis(1100)).repeat().with_easing(ease_in_out),

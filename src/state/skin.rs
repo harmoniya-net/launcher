@@ -3,34 +3,11 @@
 use std::sync::Arc;
 
 use gpui::{Context, Image, ImageFormat};
-use harmoniya_api::services::yggdrasil::{fetch_profile, SkinModel};
+use harmoniya_api::services::yggdrasil::fetch_profile;
 
 use super::{fetch_image_bytes, is_auth_dead, with_token, AppEvent, AppState};
 
 impl AppState {
-    pub fn current_skin_model(&self) -> SkinModel {
-        self.preview_skin_model
-            .or_else(|| self.skin_profile.as_ref().map(|p| p.skin_model))
-            .unwrap_or_default()
-    }
-
-    pub fn set_preview_skin_model(&mut self, model: SkinModel, cx: &mut Context<Self>) {
-        if self.preview_skin_model != Some(model) {
-            self.preview_skin_model = Some(model);
-            cx.notify();
-        }
-    }
-
-    pub fn set_preview_skin_bytes(&mut self, bytes: Option<Arc<Vec<u8>>>, cx: &mut Context<Self>) {
-        self.preview_skin_bytes = bytes;
-        cx.notify();
-    }
-
-    pub fn set_preview_cape_bytes(&mut self, bytes: Option<Arc<Vec<u8>>>, cx: &mut Context<Self>) {
-        self.preview_cape_bytes = bytes;
-        cx.notify();
-    }
-
     pub fn fetch_skin_profile(&mut self, cx: &mut Context<Self>) {
         if !self.session.signed_in() { return; }
         let store = self.session.clone();
