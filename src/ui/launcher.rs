@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, Bounds, BoxShadow, Context, ElementId, Entity, FontWeight, Hsla, Image, ImageFormat,
+    AnyElement, App, Bounds, BoxShadow, ClickEvent, Context, ElementId, Entity, FontWeight, Hsla, Image, ImageFormat,
     IntoElement, MouseButton, ParentElement, Pixels, Render, RenderImage, ScrollHandle, SharedString,
     Styled, TextRun, Transformation, Window, WindowControlArea, canvas, div, fill, img, linear_color_stop,
     linear_gradient, point, prelude::*, px, radians, relative, rgb, size, svg,
@@ -32,7 +32,7 @@ use crate::ui::launch::LaunchDialog;
 use crate::ui::options_modal::{OptionsEditor, Scope};
 use crate::ui::render;
 use crate::ui::skin::SkinEditor;
-use crate::ui::stage::{self, Shot, Stage};
+use crate::ui::stage::{self, Shot, Stage, StageImage};
 use crate::ui::glb::Track;
 
 pub(crate) const SANS: &str = "DejaVu Sans";
@@ -161,6 +161,8 @@ pub struct Launcher {
     direction: Direction,
     start: Instant,
     switched_at: Instant,
+    /// Seconds the stage's animation stood still in earlier switches (see `stage_time`).
+    stage_paused: f32,
     play_bounds: Rc<Cell<Bounds<Pixels>>>,
     /// The page below the titlebar scrolls: first screen, then pack details.
     scroll: ScrollHandle,
@@ -200,6 +202,7 @@ impl Launcher {
             direction: Direction::Next,
             start: now,
             switched_at: now,
+            stage_paused: 0.0,
             play_bounds: Rc::new(Cell::new(Bounds::default())),
             scroll: ScrollHandle::new(),
             hero_bounds: Rc::new(Cell::new(Bounds::default())),
@@ -305,10 +308,38 @@ impl Launcher {
         let backward = (self.selected + n - target) % n;
         self.direction = if forward <= backward { Direction::Next } else { Direction::Prev };
         self.selected = target;
+        self.stage_paused += self.switched_at.elapsed().as_secs_f32().min(STAGE_PAUSE);
         self.switched_at = Instant::now();
         let id = self.packs[target].id.clone();
         self.state.update(cx, |s, cx| s.select_modpack(Some(id), cx));
         cx.notify();
+    }
+
+    /// What the Play button does (or why it can't) for `pack`.
+    fn play_state(&self, pack: &Pack, cx: &App) -> PlayState {
+        let state = self.state.read(cx);
+        let perms = state.permissions.as_ref();
+        if state.is_running(&pack.id) {
+            PlayState::Stop
+        } else if pack.maintaining && !perms.is_some_and(|p| p.can_bypass_maintenance(&pack.id)) {
+            PlayState::Maintenance
+        } else if pack.status.is_none() {
+            PlayState::Offline
+        } else if !perms.is_some_and(|p| p.can_play_modpack(&pack.id)) {
+            PlayState::NoAccess
+        } else {
+            PlayState::Play
+        }
+    }
+
+    /// A double click on a pack's card: select it and start the game, as Play would.
+    /// Nothing more when Play couldn't (maintenance, no access, offline, already running).
+    fn select_and_play(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.select(index, cx);
+        let Some(pack) = self.packs.get(index).cloned() else { return };
+        if self.play_state(&pack, cx) == PlayState::Play {
+            self.state.update(cx, |s, cx| s.play(cx));
+        }
     }
 
     fn go_prev(&mut self, cx: &mut Context<Self>) {
@@ -460,6 +491,10 @@ struct CharTransform {
     opacity: f32,
 }
 
+/// How long the stage's animation stands still after a switch: the slide's length
+/// (`charEnterFromRight/Left`).
+const STAGE_PAUSE: f32 = 0.38;
+
 struct CharGeometry {
     box_w: f32,
     box_h: f32,
@@ -476,7 +511,7 @@ const SIDE_CHAR: CharGeometry =
 fn character(
     id: ElementId,
     color: u32,
-    image: Option<Arc<RenderImage>>,
+    image: Option<StageImage>,
     g: &CharGeometry,
     t: CharTransform,
 ) -> gpui::Stateful<gpui::Div> {
@@ -502,19 +537,17 @@ fn character(
             spread_radius: px(6. * t.scale),
         }]);
 
-    // The render covers room around the slot (see `model_render::canvas`), so a
-    // model may reach past it; the slot itself sits at the image's bottom.
-    let (img_w, img_h, room_left, room_top) = crate::ui::model_render::canvas(g.box_w * t.scale, g.img_h * t.scale);
-    let img_top = map_y(g.box_h - g.img_h) - room_top;
-    let body = div()
-        .absolute()
-        .left(px(map_x(0.0) - room_left))
-        .top(px(img_top))
-        .w(px(img_w))
-        .h(px(img_h))
-        .flex()
-        .justify_center()
-        .when_some(image, |d, image| d.child(img(image).w(px(img_w)).h(px(img_h)).flex_none()));
+    // The render holds all of the model, which may reach past the slot (see
+    // `model_render::Rendered`); the slot is the image's bottom `img_h`-tall part of the box.
+    let body = image.map(|frame| {
+        let (w, h) = (frame.width * t.scale, frame.height * t.scale);
+        img(frame.image)
+            .absolute()
+            .left(px(map_x(0.0) - frame.left * t.scale))
+            .top(px(map_y(g.box_h - g.img_h) - frame.top * t.scale))
+            .w(px(w))
+            .h(px(h))
+    });
 
     div()
         .id(id)
@@ -524,7 +557,7 @@ fn character(
         .h(px(g.box_h))
         .opacity(t.opacity)
         .child(glow)
-        .child(body)
+        .children(body)
 }
 
 /// Opacity curve of `riseSquareParticle` (0 → op @16% → .75op @55% → .25op @85% → 0).
@@ -612,7 +645,8 @@ fn modpack_card(
         .group(group.clone())
         .relative()
         .w_full()
-        .h(px(64.))
+        // At least the one-line height; a long summary wraps and the card grows.
+        .min_h(px(64.))
         .px_4()
         .py(px(10.))
         .flex()
@@ -628,13 +662,16 @@ fn modpack_card(
                 d.opacity(0.75).hover(|s| s.bg(hexa(BLACK, 0.35)).opacity(1.0))
             }
         })
-        .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
+        .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+            if event.click_count() >= 2 { this.select_and_play(index, cx) } else { this.select(index, cx) }
+        }))
         .child(corner(true, true))
         .child(corner(true, false))
         .child(corner(false, true))
         .child(corner(false, false))
         .child(
             div()
+                .flex_1()
                 .flex()
                 .flex_col()
                 .min_w_0()
@@ -669,7 +706,6 @@ fn modpack_card(
                 .child(
                     div()
                         .mt(px(2.))
-                        .truncate()
                         .text_size(px(11.))
                         .italic()
                         .text_color(hex(ZINC_400))
@@ -1211,6 +1247,9 @@ impl Launcher {
         // Stage characters: the pack's model in the player's skin, all at the same
         // angle; the selected one plays `idle`, the others `inactive`. Rendered in the background; the last frame is shown.
         let dpr = window.scale_factor();
+        // The models stand still while the stage switches (rendering their new frames
+        // then made the slide stutter), and go on from the same pose after.
+        let stage_time = time - self.stage_paused - since_switch.min(STAGE_PAUSE);
         let look_key = self.skin.read(cx).look_key();
         if self.stage.read(cx).wants_look(look_key) {
             let (skin, cape) = self.skin.read(cx).look();
@@ -1230,7 +1269,7 @@ impl Launcher {
                 scale: dpr,
                 yaw,
                 color: 0,
-                t: time,
+                t: stage_time,
                 fps,
             };
             (
@@ -1269,23 +1308,30 @@ impl Launcher {
             .justify_center()
             .gap_4()
             .child(side(prev, "prev", cx))
+            // The center character's place in the row; it is drawn below, after both sides.
+            .child(div().flex_none().w(px(CENTER_CHAR.box_w)).h(px(CENTER_CHAR.box_h)))
+            .child(side(next, "next", cx))
+            // Drawn last so the center model, whose render reaches past its slot, covers the
+            // half-transparent side models instead of showing through under the right one.
+            // The row is symmetric, so centering in the stage puts it on its spacer.
             .child(
-                div()
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(particles(&self.particles_back, pack.color, time))
-                    .child(character(
-                        ElementId::Name(format!("center-{}", pack.id).into()),
-                        pack.color,
-                        center_img,
-                        &CENTER_CHAR,
-                        center_t,
-                    ))
-                    .child(particles(&self.particles_front, pack.color, time)),
-            )
-            .child(side(next, "next", cx));
+                div().absolute().inset_0().flex().items_center().justify_center().child(
+                    div()
+                        .relative()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(particles(&self.particles_back, pack.color, time))
+                        .child(character(
+                            ElementId::Name(format!("center-{}", pack.id).into()),
+                            pack.color,
+                            center_img,
+                            &CENTER_CHAR,
+                            center_t,
+                        ))
+                        .child(particles(&self.particles_front, pack.color, time)),
+                ),
+            );
 
         // titleFadeUp: 0.28s ease-out, from 6px below and transparent.
         let tp = cubic_bezier(0.0, 0.0, 0.58, 1.0, since_switch / 0.28);
@@ -1313,21 +1359,7 @@ impl Launcher {
             )
             .child(icon_button("next-pack", "chevron-right").on_click(cx.listener(|this, _, _, cx| this.go_next(cx))));
 
-        let play_state = {
-            let state = self.state.read(cx);
-            let perms = state.permissions.as_ref();
-            if state.is_running(&pack.id) {
-                PlayState::Stop
-            } else if pack.maintaining && !perms.is_some_and(|p| p.can_bypass_maintenance(&pack.id)) {
-                PlayState::Maintenance
-            } else if pack.status.is_none() {
-                PlayState::Offline
-            } else if !perms.is_some_and(|p| p.can_play_modpack(&pack.id)) {
-                PlayState::NoAccess
-            } else {
-                PlayState::Play
-            }
-        };
+        let play_state = self.play_state(&pack, cx);
         let action_row = div()
             .flex()
             .items_center()

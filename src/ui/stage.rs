@@ -48,9 +48,21 @@ enum ModelState {
     Failed,
 }
 
+/// A finished frame and where the slot is in it (logical pixels; see `model_render::Rendered`).
+#[derive(Clone)]
+pub struct StageImage {
+    pub image: Arc<RenderImage>,
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
+    /// The model it shows.
+    url: String,
+}
+
 #[derive(Default)]
 struct Slot {
-    image: Option<Arc<RenderImage>>,
+    image: Option<StageImage>,
     busy: bool,
     last_t: f32,
     /// What the last frame was rendered for: model url, size, scale, yaw.
@@ -137,7 +149,7 @@ impl Stage {
     }
 
     /// The last finished frame for a slot, starting the next one when due.
-    pub fn frame(&mut self, shot: Shot, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
+    pub fn frame(&mut self, shot: Shot, cx: &mut Context<Self>) -> Option<StageImage> {
         let scene = self.scene(shot.url, cx);
         let look = self.look.clone()?;
         let slot = self.slots.entry(shot.slot.to_string()).or_default();
@@ -158,6 +170,7 @@ impl Stage {
             slot.key = Some(key);
             let view = View { yaw: shot.yaw, pitch: 0.12, width: shot.width, height: shot.height, scale: shot.scale };
             let (track, t, color, name) = (shot.track, shot.t, shot.color, shot.slot.to_string());
+            let url = shot.url.to_string();
             cx.spawn(async move |this, cx| {
                 let frame = cx
                     .background_spawn(async move {
@@ -169,11 +182,18 @@ impl Stage {
                     })
                     .await;
                 this.update(cx, |this, _| {
-                    let image = Arc::new(RenderImage::new(vec![Frame::new(frame)]));
+                    let image = StageImage {
+                        image: Arc::new(RenderImage::new(vec![Frame::new(frame.image)])),
+                        left: frame.left,
+                        top: frame.top,
+                        width: frame.width,
+                        height: frame.height,
+                        url,
+                    };
                     if let Some(slot) = this.slots.get_mut(&name) {
                         slot.busy = false;
                         if let Some(old) = slot.image.replace(image) {
-                            this.retired.push(old);
+                            this.retired.push(old.image);
                         }
                     }
                 })
@@ -181,7 +201,9 @@ impl Stage {
             })
             .detach();
         }
-        slot.image.clone()
+        // Another model's frame (the pack before a switch) isn't shown in the meantime:
+        // the slot stays empty until its own is drawn.
+        slot.image.clone().filter(|image| image.url == shot.url)
     }
 
     /// The model at `url`, starting its download on first ask; the built-in model

@@ -319,7 +319,7 @@ impl OptionsEditor {
                     .items_center()
                     .gap_6()
                     .py_3()
-                    .child(labels(title, subtitle).flex_1())
+                    .child(labels(title, subtitle).flex_1().min_w_0())
                     .child(self.toggle(name.clone(), on, cx)),
             )
             // Options under the switch, indented along a guide line.

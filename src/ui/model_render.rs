@@ -140,16 +140,20 @@ pub struct Look {
 
 /// How the stage looks at a model without a camera of its own (with one, only the
 /// size counts).
-/// Room around the slot the image also covers, as fractions of the slot's
-/// height (above) and width (each side): a model may reach past the player's
-/// box (a crystal over the head, wings) without being cut or shrunk. The image
-/// is `canvas` big; the slot sits at its bottom, centered.
-pub const ROOM_TOP: f32 = 0.45;
-pub const ROOM_SIDE: f32 = 0.3;
+/// How far past its slot a model may reach, in slot sizes, on each side. A model
+/// reaching out (a crystal over the head, wings, a tail) isn't cut or shrunk: the
+/// image grows to hold it, up to this, which only bounds the cost of a runaway model.
+const MAX_ROOM: usize = 2;
 
-/// The image's size for a slot of `w` × `h`, and where the slot is in it (left, top).
-pub fn canvas(w: f32, h: f32) -> (f32, f32, f32, f32) {
-    (w * (1.0 + 2.0 * ROOM_SIDE), h * (1.0 + ROOM_TOP), w * ROOM_SIDE, h * ROOM_TOP)
+/// A rendered frame, BGRA (what `RenderImage` wants). The image is as big as the
+/// model reaches and at least the slot; `left` and `top` say where the slot is in it.
+/// Sizes are logical pixels.
+pub struct Rendered {
+    pub image: RgbaImage,
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 pub struct View {
@@ -157,8 +161,8 @@ pub struct View {
     pub yaw: f32,
     /// Camera height, radians; positive looks down at the model.
     pub pitch: f32,
-    /// The slot's size in logical pixels (the image is bigger, see `canvas`) and
-    /// the display's scale factor.
+    /// The slot's size in logical pixels (the image may be bigger, see `Rendered`)
+    /// and the display's scale factor.
     pub width: f32,
     pub height: f32,
     pub scale: f32,
@@ -173,23 +177,21 @@ fn shade(n: [f32; 3]) -> f32 {
     x * x * 0.8 + y * y * up + z * z * facing
 }
 
-/// Render the model `t` seconds into a track, on the slot's `canvas`; returns
-/// BGRA (what `RenderImage` wants).
-pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> RgbaImage {
+/// Render the model `t` seconds into a track. The image holds all of the model,
+/// however far it reaches past the slot (up to `MAX_ROOM`).
+pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> Rendered {
     let scale = view.scale.clamp(1.0, 3.0);
-    let (cw, ch, ..) = canvas(view.width, view.height);
-    let out_w = (cw * scale).round().max(1.0) as usize;
-    let out_h = (ch * scale).round().max(1.0) as usize;
+    let slot_w = (view.width * scale).round().max(1.0) as usize;
+    let slot_h = (view.height * scale).round().max(1.0) as usize;
     // Supersample the silhouette on 1× displays (as `skin_render` does).
     let ss = if scale < 2.0 { 2 } else { 1 };
-    let (bw, bh) = (out_w * ss, out_h * ss);
-    let mut color = vec![0u8; bw * bh * 4];
-    let mut depth = vec![f32::INFINITY; bw * bh];
 
     let world = scene.pose(track, t);
-    let project = projector(scene, &world, view, bw as f32, bh as f32);
+    // Triangles are placed in the slot first (buffer pixels from its top-left);
+    // the canvas is sized around them after.
+    let project = projector(scene, &world, view, (slot_w * ss) as f32, (slot_h * ss) as f32);
     let want = if look.slim { Variant::Slim } else { Variant::Classic };
-    let mut blended = Vec::new();
+    let (mut opaque, mut blended) = (Vec::new(), Vec::new());
     for &i in &scene.order {
         let node = &scene.nodes[i];
         if node.variant != Variant::Both && node.variant != want {
@@ -237,17 +239,33 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> 
                     alpha: material.alpha,
                     double_sided: material.double_sided,
                 };
-                if material.alpha == Alpha::Blend {
-                    blended.push(job);
-                } else {
-                    draw(&job, &mut color, &mut depth, bw, bh);
-                }
+                if material.alpha == Alpha::Blend { blended.push(job) } else { opaque.push(job) }
             }
         }
     }
+
+    // How far the model reaches past the slot on each side, in output pixels.
+    let (mut x0, mut y0, mut x1, mut y1) = (0.0f32, 0.0f32, (slot_w * ss) as f32, (slot_h * ss) as f32);
+    for p in opaque.iter().chain(&blended).flat_map(|job| job.p) {
+        (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
+    }
+    // One pixel more for the edge smoothing; none where the model stays inside.
+    let room = |over: f32, slot: usize| if over > 0.0 { ((over / ss as f32).ceil() as usize + 1).min(MAX_ROOM * slot) } else { 0 };
+    let (left, top) = (room(-x0, slot_w), room(-y0, slot_h));
+    let out_w = slot_w + left + room(x1 - (slot_w * ss) as f32, slot_w);
+    let out_h = slot_h + top + room(y1 - (slot_h * ss) as f32, slot_h);
+    let (dx, dy) = ((left * ss) as f32, (top * ss) as f32);
+
+    let (bw, bh) = (out_w * ss, out_h * ss);
+    let mut color = vec![0u8; bw * bh * 4];
+    let mut depth = vec![f32::INFINITY; bw * bh];
     // See-through parts last, farthest first.
     blended.sort_by(|a, b| b.depth().total_cmp(&a.depth()));
-    for job in &blended {
+    for job in opaque.iter_mut().chain(blended.iter_mut()) {
+        for p in &mut job.p {
+            p[0] += dx;
+            p[1] += dy;
+        }
         draw(job, &mut color, &mut depth, bw, bh);
     }
 
@@ -256,16 +274,22 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> 
     for px in out.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
-    RgbaImage::from_raw(out_w as u32, out_h as u32, out).expect("buffer size")
+    Rendered {
+        image: RgbaImage::from_raw(out_w as u32, out_h as u32, out).expect("buffer size"),
+        left: left as f32 / scale,
+        top: top as f32 / scale,
+        width: out_w as f32 / scale,
+        height: out_h as f32 / scale,
+    }
 }
 
 /// Model point -> screen x, y (buffer pixels), depth (larger is farther) and
 /// 1/depth for perspective-correct texturing (1 without perspective; ≤ 0 means
 /// behind the camera).
 fn projector<'a>(scene: &Scene, world: &[Mat4], view: &View, bw: f32, bh: f32) -> Box<dyn Fn([f32; 3]) -> [f32; 4] + 'a> {
-    // The slot in the canvas (buffer pixels): at the bottom, centered.
-    let (slot_w, slot_h) = (bw / (1.0 + 2.0 * ROOM_SIDE), bh / (1.0 + ROOM_TOP));
-    let (cx, cy) = (bw / 2.0, bh - slot_h / 2.0);
+    // `bw` × `bh` is the slot (buffer pixels); points past it go in the room around.
+    let (slot_w, slot_h) = (bw, bh);
+    let (cx, cy) = (bw / 2.0, bh / 2.0);
     // The file's camera: its world transform, inverted, takes points into its
     // space (looking along −Z, +Y up); its viewport is the slot (and what it sees
     // past it shows in the room around).
@@ -307,7 +331,7 @@ fn projector<'a>(scene: &Scene, world: &[Mat4], view: &View, bw: f32, bh: f32) -
     // origin) on the bottom edge, centered. A model is shown as built in it, at
     // the same scale, so whatever it adds around the player (a crystal over the
     // head, a raised sword) doesn't shrink the player; it goes in the room
-    // around the slot, and past that is cut.
+    // around the slot, which the image grows to hold.
     let (lo, hi) = *FRAME;
     let (mut top, mut bottom, mut half) = (f32::MIN, f32::MAX, 0.0f32);
     for i in 0..8 {
@@ -541,15 +565,15 @@ mod tests {
         ))
         .unwrap();
         assert!(ortho.camera.is_some());
-        let img = render(&ortho, &look(), Track::Idle, 0.0, &view);
-        let (n, b) = coverage(&img);
+        let shot = render(&ortho, &look(), Track::Idle, 0.0, &view);
+        let img = &shot.image;
+        let (n, b) = coverage(img);
         // ymag = the model's height: it fills half the view's height, centered.
         assert!(n > 500, "{n} pixels");
         let (h, cy) = ((b[3] - b[1]) as f32, (b[1] + b[3]) as f32 / 2.0);
         assert!((h - 150.0).abs() < 12.0, "height {h}");
-        // Centered in the slot, which sits at the bottom of the bigger canvas.
-        let (_, _, _, room_top) = canvas(view.width, view.height);
-        assert!((cy - (room_top + 150.0)).abs() < 12.0, "center {cy}");
+        // Centered in the slot, wherever the slot is in the image.
+        assert!((cy - (shot.top + 150.0)).abs() < 12.0, "center {cy}");
 
         let persp = Scene::parse(&with_camera(
             serde_json::json!({"type": "perspective", "perspective": {"yfov": 0.8, "znear": 0.01}}),
@@ -557,7 +581,7 @@ mod tests {
             turn,
         ))
         .unwrap();
-        let img2 = render(&persp, &look(), Track::Idle, 0.0, &view);
+        let img2 = render(&persp, &look(), Track::Idle, 0.0, &view).image;
         assert!(coverage(&img2).0 > 500);
 
         if let Ok(dir) = std::env::var("RENDER_OUT") {
@@ -566,9 +590,9 @@ mod tests {
                 img.pixels_mut().for_each(|p| p.0.swap(0, 2));
                 img
             };
-            rgba(&img).save(format!("{dir}/camera-ortho.png")).unwrap();
+            rgba(img).save(format!("{dir}/camera-ortho.png")).unwrap();
             rgba(&img2).save(format!("{dir}/camera-persp.png")).unwrap();
-            rgba(&render(&plain, &look(), Track::Idle, 0.0, &View { yaw: 0.3, pitch: 0.12, ..view })).save(format!("{dir}/no-camera.png")).unwrap();
+            rgba(&render(&plain, &look(), Track::Idle, 0.0, &View { yaw: 0.3, pitch: 0.12, ..view }).image).save(format!("{dir}/no-camera.png")).unwrap();
         }
     }
 
@@ -582,7 +606,7 @@ mod tests {
         }
         let view = View { yaw: 0.3, pitch: 0.12, width: 100.0, height: 150.0, scale: 1.0 };
         let average = |look: &Look| {
-            let img = render(&scene, look, Track::Idle, 0.0, &view);
+            let img = render(&scene, look, Track::Idle, 0.0, &view).image;
             let (mut sum, mut n) = ([0f32; 3], 0f32);
             for p in img.pixels().filter(|p| p[3] == 255) {
                 // BGRA

@@ -15,7 +15,7 @@ resolver = "2"
 # The launcher's version, shared by every crate (the API client's user agent
 # reports it). Bump it here; the release workflow reads this line.
 [workspace.package]
-version = "0.8.0"
+version = "0.8.1"
 
 # Vendored gpui 0.2.2 with a single Windows-only fix: tolerate
 # GetSystemFontCollection failing (corrupt font cache / bad font registry →
