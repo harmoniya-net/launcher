@@ -491,6 +491,10 @@ struct CharTransform {
     opacity: f32,
 }
 
+/// Frames a second the selected pack's character is drawn at (on the CPU, so a cap:
+/// its idle animation is slow, and more would keep a core busy for nothing).
+const CENTER_FPS: f32 = 30.0;
+
 /// How long the stage's animation stands still after a switch: the slide's length
 /// (`charEnterFromRight/Left`).
 const STAGE_PAUSE: f32 = 0.38;
@@ -1275,7 +1279,7 @@ impl Launcher {
             (
                 stage.frame(Shot { url: &prev_url, color: packs[prev].color, ..shot("prev", &SIDE_CHAR, YAW, 30.0) }, cx),
                 stage.frame(
-                    Shot { url: &center_url, color: packs[selected].color, ..shot("center", &CENTER_CHAR, YAW, 60.0) },
+                    Shot { url: &center_url, color: packs[selected].color, ..shot("center", &CENTER_CHAR, YAW, CENTER_FPS) },
                     cx,
                 ),
                 stage.frame(Shot { url: &next_url, color: packs[next].color, ..shot("next", &SIDE_CHAR, YAW, 30.0) }, cx),

@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-api"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "base64",
@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-launch"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "base64",
@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-launcher"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "directories",
@@ -3870,7 +3870,7 @@ dependencies = [
 
 [[package]]
 name = "mc-skin"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "image",

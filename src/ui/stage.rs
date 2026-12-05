@@ -65,6 +65,10 @@ struct Slot {
     image: Option<StageImage>,
     busy: bool,
     last_t: f32,
+    /// The room around the slot the last frame of this model, size and scale had:
+    /// it only grows, so the image stays put (see `model_render::render`).
+    room: [usize; 4],
+    room_for: Option<(String, u32, u32, u32)>,
     /// What the last frame was rendered for: model url, size, scale, yaw.
     key: Option<(String, u32, u32, u32, u32, u32)>,
 }
@@ -171,6 +175,12 @@ impl Stage {
             let view = View { yaw: shot.yaw, pitch: 0.12, width: shot.width, height: shot.height, scale: shot.scale };
             let (track, t, color, name) = (shot.track, shot.t, shot.color, shot.slot.to_string());
             let url = shot.url.to_string();
+            let room_for = Some((url.clone(), shot.width.to_bits(), shot.height.to_bits(), shot.scale.to_bits()));
+            if slot.room_for != room_for {
+                slot.room = [0; 4];
+                slot.room_for = room_for.clone();
+            }
+            let room = slot.room;
             cx.spawn(async move |this, cx| {
                 let frame = cx
                     .background_spawn(async move {
@@ -178,7 +188,7 @@ impl Stage {
                         // (their `accent` parts keep the pack's color).
                         let flat = (track == Track::Inactive).then_some(SILHOUETTE);
                         let look = Arc::new(Look { flat, accent: Some(color), ..Look::clone(&look) });
-                        model_render::render(&scene, &look, track, t, &view)
+                        model_render::render(&scene, &look, track, t, &view, room)
                     })
                     .await;
                 this.update(cx, |this, _| {
@@ -192,6 +202,9 @@ impl Stage {
                     };
                     if let Some(slot) = this.slots.get_mut(&name) {
                         slot.busy = false;
+                        if slot.room_for == room_for {
+                            slot.room = frame.room;
+                        }
                         if let Some(old) = slot.image.replace(image) {
                             this.retired.push(old.image);
                         }

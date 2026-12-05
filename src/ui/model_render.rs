@@ -150,6 +150,9 @@ const MAX_ROOM: usize = 2;
 /// Sizes are logical pixels.
 pub struct Rendered {
     pub image: RgbaImage,
+    /// The room around the slot, in image pixels (left, top, right, bottom): pass it
+    /// back as the next frame's `room` so the image keeps its size and place.
+    pub room: [usize; 4],
     pub left: f32,
     pub top: f32,
     pub width: f32,
@@ -178,13 +181,20 @@ fn shade(n: [f32; 3]) -> f32 {
 }
 
 /// Render the model `t` seconds into a track. The image holds all of the model,
-/// however far it reaches past the slot (up to `MAX_ROOM`).
-pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> Rendered {
+/// however far it reaches past the slot (up to `MAX_ROOM`), and at least `room`
+/// around it (left, top, right, bottom, image pixels). Giving each frame the last
+/// one's room keeps the image from changing size and place with every pose: at a
+/// fractional display scale its position would then round to a different pixel
+/// from frame to frame, and the model would jitter up and down.
+pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View, room: [usize; 4]) -> Rendered {
     let scale = view.scale.clamp(1.0, 3.0);
     let slot_w = (view.width * scale).round().max(1.0) as usize;
     let slot_h = (view.height * scale).round().max(1.0) as usize;
-    // Supersample the silhouette on 1× displays (as `skin_render` does).
-    let ss = if scale < 2.0 { 2 } else { 1 };
+    // Supersample the silhouette on 1× displays only. It costs 4× the pixels and
+    // only smooths the outline (`downsample_aa` keeps one sample's color), which on
+    // finer pixels `smooth_alpha` does about as well: at 125% it made a frame ~3.5×
+    // slower for no visible difference.
+    let ss = if scale < 1.2 { 2 } else { 1 };
 
     let world = scene.pose(track, t);
     // Triangles are placed in the slot first (buffer pixels from its top-left);
@@ -250,10 +260,19 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> 
         (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
     }
     // One pixel more for the edge smoothing; none where the model stays inside.
-    let room = |over: f32, slot: usize| if over > 0.0 { ((over / ss as f32).ceil() as usize + 1).min(MAX_ROOM * slot) } else { 0 };
-    let (left, top) = (room(-x0, slot_w), room(-y0, slot_h));
-    let out_w = slot_w + left + room(x1 - (slot_w * ss) as f32, slot_w);
-    let out_h = slot_h + top + room(y1 - (slot_h * ss) as f32, slot_h);
+    let need = |over: f32, slot: usize, min: usize| {
+        let px = if over > 0.0 { (over / ss as f32).ceil() as usize + 1 } else { 0 };
+        px.max(min).min(MAX_ROOM * slot)
+    };
+    let room = [
+        need(-x0, slot_w, room[0]),
+        need(-y0, slot_h, room[1]),
+        need(x1 - (slot_w * ss) as f32, slot_w, room[2]),
+        need(y1 - (slot_h * ss) as f32, slot_h, room[3]),
+    ];
+    let [left, top, right, bottom] = room;
+    let out_w = slot_w + left + right;
+    let out_h = slot_h + top + bottom;
     let (dx, dy) = ((left * ss) as f32, (top * ss) as f32);
 
     let (bw, bh) = (out_w * ss, out_h * ss);
@@ -276,6 +295,7 @@ pub fn render(scene: &Scene, look: &Look, track: Track, t: f32, view: &View) -> 
     }
     Rendered {
         image: RgbaImage::from_raw(out_w as u32, out_h as u32, out).expect("buffer size"),
+        room,
         left: left as f32 / scale,
         top: top as f32 / scale,
         width: out_w as f32 / scale,
@@ -436,7 +456,31 @@ fn draw(tri: &Triangle, color: &mut [u8], depth: &mut [f32], bw: usize, bh: usiz
     let inv = 1.0 / area;
     for y in min_y..=max_y {
         let py = y as f32 + 0.5;
-        for x in min_x..=max_x {
+        // Each barycentric weight is linear along the row (`base + slope·px`), so the
+        // pixels where all three are ≥ 0 make one run. Only that run is visited (a
+        // pixel wider on each side for rounding; the test below stays exact), not the
+        // whole bounding box, most of which a thin or slanted triangle doesn't cover.
+        let w0_base = (b[0] * (c[1] - py) - (b[1] - py) * c[0]) * inv;
+        let w1_base = (c[0] * (a[1] - py) - (c[1] - py) * a[0]) * inv;
+        let (w0_slope, w1_slope) = ((b[1] - c[1]) * inv, (c[1] - a[1]) * inv);
+        let (mut lo, mut hi) = (min_x as f32, max_x as f32 + 1.0);
+        let mut empty = false;
+        for (base, slope) in [(w0_base, w0_slope), (w1_base, w1_slope), (1.0 - w0_base - w1_base, -(w0_slope + w1_slope))] {
+            if slope.abs() < 1e-9 {
+                empty |= base < -1e-4;
+            } else if slope > 0.0 {
+                lo = lo.max(-base / slope);
+            } else {
+                hi = hi.min(-base / slope);
+            }
+        }
+        if empty || lo > hi + 1.0 {
+            continue;
+        }
+        // Pixel x's center is at x + 0.5.
+        let x_lo = ((lo - 0.5).floor() - 1.0).max(min_x as f32) as usize;
+        let x_hi = ((hi - 0.5).ceil() + 1.0).clamp(0.0, max_x as f32) as usize;
+        for x in x_lo..=x_hi {
             let px = x as f32 + 0.5;
             let w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) * inv;
             let w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) * inv;
@@ -534,6 +578,31 @@ mod tests {
         Look { skin: Arc::new(Mips::skin(&skin)), cape: None, slim: false, flat: None, accent: None }
     }
 
+    /// `STAGE_BENCH=<dir of .glb files> cargo test --release stage_bench -- --ignored --nocapture`:
+    /// how long a center frame of each model takes at 100%, 125% and 200%.
+    #[test]
+    #[ignore]
+    fn stage_bench() {
+        let dir = std::env::var("STAGE_BENCH").expect("STAGE_BENCH");
+        let look = look();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let Ok(scene) = Scene::parse(&std::fs::read(&path).unwrap()) else { continue };
+            let mut line = format!("{:>24}", path.file_name().unwrap().to_string_lossy());
+            for scale in [1.0f32, 1.25, 2.0] {
+                let view = View { yaw: 0.3, pitch: 0.12, width: 224.0, height: 256.0, scale };
+                let mut room = [0; 4];
+                let n = 30;
+                let start = std::time::Instant::now();
+                for i in 0..n {
+                    room = render(&scene, &look, Track::Idle, i as f32 / 30.0, &view, room).room;
+                }
+                line += &format!("  {scale}x {:5.1} ms", start.elapsed().as_secs_f64() * 1000.0 / n as f64);
+            }
+            println!("{line}");
+        }
+    }
+
     /// Opaque pixels and the box they cover.
     fn coverage(img: &RgbaImage) -> (usize, [u32; 4]) {
         let (mut n, mut b) = (0, [u32::MAX, u32::MAX, 0, 0]);
@@ -565,7 +634,7 @@ mod tests {
         ))
         .unwrap();
         assert!(ortho.camera.is_some());
-        let shot = render(&ortho, &look(), Track::Idle, 0.0, &view);
+        let shot = render(&ortho, &look(), Track::Idle, 0.0, &view, [0; 4]);
         let img = &shot.image;
         let (n, b) = coverage(img);
         // ymag = the model's height: it fills half the view's height, centered.
@@ -581,7 +650,7 @@ mod tests {
             turn,
         ))
         .unwrap();
-        let img2 = render(&persp, &look(), Track::Idle, 0.0, &view).image;
+        let img2 = render(&persp, &look(), Track::Idle, 0.0, &view, [0; 4]).image;
         assert!(coverage(&img2).0 > 500);
 
         if let Ok(dir) = std::env::var("RENDER_OUT") {
@@ -592,7 +661,7 @@ mod tests {
             };
             rgba(img).save(format!("{dir}/camera-ortho.png")).unwrap();
             rgba(&img2).save(format!("{dir}/camera-persp.png")).unwrap();
-            rgba(&render(&plain, &look(), Track::Idle, 0.0, &View { yaw: 0.3, pitch: 0.12, ..view }).image).save(format!("{dir}/no-camera.png")).unwrap();
+            rgba(&render(&plain, &look(), Track::Idle, 0.0, &View { yaw: 0.3, pitch: 0.12, ..view }, [0; 4]).image).save(format!("{dir}/no-camera.png")).unwrap();
         }
     }
 
@@ -606,7 +675,7 @@ mod tests {
         }
         let view = View { yaw: 0.3, pitch: 0.12, width: 100.0, height: 150.0, scale: 1.0 };
         let average = |look: &Look| {
-            let img = render(&scene, look, Track::Idle, 0.0, &view).image;
+            let img = render(&scene, look, Track::Idle, 0.0, &view, [0; 4]).image;
             let (mut sum, mut n) = ([0f32; 3], 0f32);
             for p in img.pixels().filter(|p| p[3] == 255) {
                 // BGRA
