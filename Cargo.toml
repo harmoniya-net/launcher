@@ -15,7 +15,7 @@ resolver = "2"
 # The launcher's version, shared by every crate (the API client's user agent
 # reports it). Bump it here; the release workflow reads this line.
 [workspace.package]
-version = "0.8.3"
+version = "0.8.4"
 
 # Vendored gpui 0.2.2 with a single Windows-only fix: tolerate
 # GetSystemFontCollection failing (corrupt font cache / bad font registry →
@@ -73,7 +73,7 @@ opys-runtime = "0.10.0"
 opys-bundle = "0.10.0"
 # jus (permissions) client: the /events replica + resolver. Public GitLab repo,
 # pinned by tag (GitLab.com's Cargo registry isn't available to us yet).
-jus-client = { git = "https://gitlab.com/harmoniya/modding/jus/rust.git", tag = "v0.1.0" }
+jus-client = { git = "https://gitlab.com/harmoniya/modding/jus/rust.git", tag = "v0.3.0" }
 libc = "0.2"
 
 [dependencies]
