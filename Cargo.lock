@@ -1554,7 +1554,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.2",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1790,7 +1790,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-api"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "anyhow",
  "base64",
@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-launch"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "anyhow",
  "base64",
@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "harmoniya-launcher"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "anyhow",
  "directories",
@@ -3870,7 +3870,7 @@ dependencies = [
 
 [[package]]
 name = "mc-skin"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "anyhow",
  "image",
@@ -4011,7 +4011,7 @@ dependencies = [
  "once_cell",
  "png 0.18.1",
  "thiserror 2.0.18",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4140,7 +4140,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4613,9 +4613,9 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "opys-bundle"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25e2a1506e22f2f0fe642a19605ff0407c073bbdf39520e26f7e4941142771f1"
+checksum = "91f75af1ab1f34439d6ddc054768a6b6c52db587224b0d4eefc0857b67af7c6d"
 dependencies = [
  "base64",
  "flate2",
@@ -4630,9 +4630,9 @@ dependencies = [
 
 [[package]]
 name = "opys-core"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c60c76a965ba11a9447574f3f130cbc5f4175a6aad54b5538324cd36d98ad044"
+checksum = "b0da05dfd5363ee6eb2689247e548b6a9622c909b3a01a3cf06488eafeedd037"
 dependencies = [
  "indexmap",
  "opys-mojang-rules",
@@ -4644,9 +4644,9 @@ dependencies = [
 
 [[package]]
 name = "opys-mojang-rules"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61d80e756103411d91843f522058276d2c3cf282fec1215ce0340e9afffb9ef7"
+checksum = "335dc1b77bee5df8b802a54225c7078e715480ba119f3e86e8d78aa98262fd7c"
 dependencies = [
  "regex",
  "serde",
@@ -4655,9 +4655,9 @@ dependencies = [
 
 [[package]]
 name = "opys-runtime"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7629525229de157411f9393de4ff681226786bfc73ae4cf058ab35c660189840"
+checksum = "9279e0fea87cc43698ecb5c35fbe910063e1f41d5af508a3b85eb5ab5255e4b3"
 dependencies = [
  "bytes",
  "flate2",
@@ -5707,7 +5707,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6276,7 +6276,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a766e1110788c36f4fa1c2b71b387a7815aa65f88ce0229841826633d93723e"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6323,7 +6323,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "psm",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6688,7 +6688,7 @@ dependencies = [
  "getrandom 0.4.2",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7225,7 +7225,7 @@ dependencies = [
  "once_cell",
  "png 0.18.1",
  "thiserror 2.0.18",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7293,7 +7293,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset 0.9.1",
  "tempfile",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7917,7 +7917,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
