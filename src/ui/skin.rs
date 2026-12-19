@@ -1077,6 +1077,7 @@ impl Render for SkinEditor {
 
         let save = div()
             .id("skin-save")
+            .flex_none()
             .h(px(36.))
             .px_6()
             .flex()
@@ -1096,8 +1097,14 @@ impl Render for SkinEditor {
             })
             .child(i18n::t().save);
 
+        // Takes what the button leaves of the row and wraps there: a long message
+        // (a permission or server error) would otherwise run out of the panel.
         let status = self.status.clone().map(|(text, ok)| {
             div()
+                .flex_1()
+                .min_w_0()
+                .line_clamp(3)
+                .text_ellipsis()
                 .text_size(px(13.))
                 .text_color(match ok {
                     Some(true) => hex(GREEN),
